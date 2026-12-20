@@ -1,25 +1,27 @@
 <!DOCTYPE html>
-<!-- Public catalogue page. app.js reads catalogue.json and fills in the views below (FR-1 to FR-6). -->
-<html lang="en">
+<!-- Public catalogue page. branding.js applies the customer's look from branding.json (FR-26),
+     app.js reads catalogue.json and fills in the views below (FR-1 to FR-6). -->
+<html lang="en" class="branding-pending">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Cake catalogue">
-  <title>Raasa Bake</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/branding/favicon-32.png">
-  <link rel="apple-touch-icon" href="/branding/favicon-192.png">
+  <title>Cakes</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/config.js" defer></script>
+  <script src="/branding.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="#"><img src="/branding/logo.webp" alt="Raasa Bake" width="240" height="155"></a>
-    <p class="tagline">Cakes &bull; Pastries &bull; Desserts</p>
+    <a class="brand brand-text" href="#">Cake Shop</a>
+    <p class="tagline">Custom cakes</p>
   </header>
 
   <main class="content">
-    <!-- Home: one card per category -->
+    <!-- Home: optional hero banner, then one card per category -->
     <section id="home-view" aria-labelledby="home-title">
+      <div id="hero" class="hero" hidden></div>
       <h1 id="home-title" tabindex="-1">Our cakes</h1>
       <ul id="category-list" class="card-grid"></ul>
     </section>
@@ -35,9 +37,7 @@
     <p id="status" class="status" role="status"></p>
   </main>
 
-  <footer class="site-footer">
-    <p>&copy; Raasa Bake</p>
-  </footer>
+  <footer class="site-footer"></footer>
 
   <!-- Lightbox. A modal dialog keeps keyboard focus inside it and closes on Esc (FR-3). -->
   <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">

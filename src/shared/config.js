@@ -30,6 +30,35 @@ module.exports = {
     kinds: ['logo', 'favicon', 'hero'],
   },
 
+  // Branding settings the super admin can edit (FR-25). Text limits are in characters.
+  branding: {
+    maxLength: {
+      businessName: 60,
+      tagline: 100,
+      heroTitle: 120,
+      footer: 300,
+      phone: 30,
+      email: 100,
+      whatsapp: 16,
+      address: 200,
+    },
+    // WCAG AA for normal text (FR-30). Below this the editor warns, but saving is still allowed.
+    minContrast: 4.5,
+  },
+
+  // Fonts the super admin can choose from (FR-25). Web-safe stacks only, so nothing is downloaded
+  // from a font service and the strict CSP stays as it is. The key is stored in branding.json.
+  fonts: {
+    Georgia: "Georgia, 'Times New Roman', serif",
+    Palatino: "'Palatino Linotype', Palatino, 'Book Antiqua', serif",
+    Garamond: "Garamond, Baskerville, 'Baskerville Old Face', serif",
+    Didot: "Didot, 'Bodoni MT', 'Times New Roman', serif",
+    System: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    Helvetica: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+    Trebuchet: "'Trebuchet MS', 'Lucida Grande', sans-serif",
+    Verdana: 'Verdana, Geneva, sans-serif',
+  },
+
   // Generated image widths in pixels, both WebP (FR-21).
   images: {
     thumbWidth: 400,

@@ -1,22 +1,25 @@
 <!DOCTYPE html>
-<!-- Admin console: sign in, upload photos, list and delete them (FR-7 to FR-19, FR-24). -->
-<html lang="en">
+<!-- Admin console: sign in, upload photos, list and delete them (FR-7 to FR-19, FR-24).
+     Super admins also get the branding editor (#branding, FR-25 to FR-30) and user management (#users, FR-31). -->
+<html lang="en" class="branding-pending">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Admin | Raasa Bake</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/branding/favicon-32.png">
+  <title>Admin</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/admin/admin.css">
-  <!-- config.js is written by scripts/deploy.ps1 with the API URL and Cognito IDs of this stack. -->
+  <!-- config.js is written by scripts/deploy.ps1 with the API URL, Cognito IDs, limits and fonts. -->
   <script src="/config.js" defer></script>
+  <script src="/branding.js" defer></script>
   <script src="/admin/vendor/amazon-cognito-identity.min.js" defer></script>
   <script src="/admin/admin.js" defer></script>
+  <script src="/admin/admin-branding.js" defer></script>
+  <script src="/admin/admin-users.js" defer></script>
 </head>
 <body>
   <header class="site-header admin-header">
-    <a class="brand" href="/"><img src="/branding/logo.webp" alt="Raasa Bake" width="160" height="103"></a>
+    <a class="brand brand-text" href="/">Cake Shop</a>
     <p class="tagline">Admin console</p>
     <div id="account" class="account" hidden>
       <span id="account-email"></span>
@@ -55,44 +58,162 @@
 
     <!-- Signed in -->
     <div id="console-view" hidden>
-      <section class="panel" aria-labelledby="upload-title">
-        <h1 id="upload-title">Upload photos</h1>
-        <form id="upload-form" novalidate>
-          <fieldset>
-            <legend>Category</legend>
-            <label class="inline"><input type="radio" name="category-mode" value="existing" checked> Existing</label>
-            <label class="inline"><input type="radio" name="category-mode" value="new"> New</label>
-            <div id="existing-category-row">
-              <label for="existing-category" class="visually-hidden">Existing category</label>
-              <select id="existing-category"></select>
-            </div>
-            <div id="new-category-row" hidden>
-              <label for="new-category" class="visually-hidden">New category name</label>
-              <input id="new-category" type="text" placeholder="for example wedding-cakes" maxlength="30" aria-describedby="category-rules">
-              <p id="category-rules" class="hint">2 to 30 lowercase letters, digits or hyphens.</p>
-            </div>
-          </fieldset>
+      <nav class="tabs" aria-label="Admin sections">
+        <a href="#photos" data-tab="photos">Photos</a>
+        <a href="#branding" data-tab="branding" class="super-only" hidden>Branding</a>
+        <a href="#users" data-tab="users" class="super-only" hidden>Users</a>
+      </nav>
 
-          <div id="drop-zone" class="drop-zone">
-            <p>Drag photos here, or</p>
-            <label for="file-input" class="button secondary">Choose photos</label>
-            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden">
-            <p class="hint">JPEG, PNG or WebP, up to 10 MB each.</p>
+      <div id="tab-photos" data-panel="photos">
+        <section class="panel" aria-labelledby="upload-title">
+          <h1 id="upload-title">Upload photos</h1>
+          <form id="upload-form" novalidate>
+            <fieldset>
+              <legend>Category</legend>
+              <label class="inline"><input type="radio" name="category-mode" value="existing" checked> Existing</label>
+              <label class="inline"><input type="radio" name="category-mode" value="new"> New</label>
+              <div id="existing-category-row">
+                <label for="existing-category" class="visually-hidden">Existing category</label>
+                <select id="existing-category"></select>
+              </div>
+              <div id="new-category-row" hidden>
+                <label for="new-category" class="visually-hidden">New category name</label>
+                <input id="new-category" type="text" placeholder="for example wedding-cakes" maxlength="30" aria-describedby="category-rules">
+                <p id="category-rules" class="hint">2 to 30 lowercase letters, digits or hyphens.</p>
+              </div>
+            </fieldset>
+
+            <div id="drop-zone" class="drop-zone">
+              <p>Drag photos here, or</p>
+              <label for="file-input" class="button secondary">Choose photos</label>
+              <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden">
+              <p class="hint">JPEG, PNG or WebP, up to 10 MB each.</p>
+            </div>
+          </form>
+          <ul id="upload-list" class="upload-list" aria-live="polite"></ul>
+          <p id="processing" class="muted" role="status"></p>
+        </section>
+
+        <section class="panel" aria-labelledby="photos-title">
+          <div class="panel-head">
+            <h2 id="photos-title">Photos</h2>
+            <label for="filter-category" class="visually-hidden">Show category</label>
+            <select id="filter-category"></select>
           </div>
-        </form>
-        <ul id="upload-list" class="upload-list" aria-live="polite"></ul>
-        <p id="processing" class="muted" role="status"></p>
-      </section>
+          <p id="photos-empty" class="muted" hidden>No photos yet.</p>
+          <ul id="photo-list" class="admin-photos"></ul>
+        </section>
+      </div>
 
-      <section class="panel" aria-labelledby="photos-title">
-        <div class="panel-head">
-          <h2 id="photos-title">Photos</h2>
-          <label for="filter-category" class="visually-hidden">Show category</label>
-          <select id="filter-category"></select>
+      <!-- Branding editor (super admins) -->
+      <div id="tab-branding" data-panel="branding" hidden>
+        <div class="branding-layout">
+          <form id="branding-form" class="panel" novalidate>
+            <h1>Branding</h1>
+            <p class="muted">Changes show in the preview straight away. Visitors see them about a minute after you save.</p>
+
+            <h2>Name</h2>
+            <label for="b-businessName">Business name</label>
+            <input id="b-businessName" type="text" maxlength="60" required>
+            <label for="b-tagline">Tagline</label>
+            <input id="b-tagline" type="text" maxlength="100">
+
+            <h2>Images</h2>
+            <p class="hint">PNG, JPEG, WebP or SVG, up to 1 MB. A transparent background works best for the logo.</p>
+            <div class="asset-row" data-kind="logo">
+              <span class="asset-label">Logo</span>
+              <img class="asset-thumb" alt="" hidden>
+              <span class="asset-none muted">None. The business name is shown as text.</span>
+              <label class="button secondary">Upload<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="visually-hidden"></label>
+              <button type="button" class="button secondary asset-remove">Remove</button>
+            </div>
+            <div class="asset-row" data-kind="favicon">
+              <span class="asset-label">Favicon</span>
+              <img class="asset-thumb" alt="" hidden>
+              <span class="asset-none muted">None</span>
+              <label class="button secondary">Upload<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="visually-hidden"></label>
+              <button type="button" class="button secondary asset-remove">Remove</button>
+            </div>
+            <div class="asset-row" data-kind="hero">
+              <span class="asset-label">Hero image</span>
+              <img class="asset-thumb" alt="" hidden>
+              <span class="asset-none muted">None</span>
+              <label class="button secondary">Upload<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="visually-hidden"></label>
+              <button type="button" class="button secondary asset-remove">Remove</button>
+            </div>
+            <label for="b-heroTitle">Hero text</label>
+            <input id="b-heroTitle" type="text" maxlength="120" placeholder="Shown at the top of the home page">
+
+            <h2>Colours</h2>
+            <div class="color-grid">
+              <label>Primary <span class="hint">links, buttons, name</span><input id="b-primary" type="color"></label>
+              <label>Secondary <span class="hint">lines and borders</span><input id="b-secondary" type="color"></label>
+              <label>Background<input id="b-background" type="color"></label>
+              <label>Text<input id="b-text" type="color"></label>
+            </div>
+            <ul id="contrast" class="contrast" aria-live="polite"></ul>
+
+            <h2>Fonts</h2>
+            <label for="b-heading">Headings</label>
+            <select id="b-heading"></select>
+            <label for="b-body">Body text</label>
+            <select id="b-body"></select>
+
+            <h2>Contact and footer</h2>
+            <label for="b-phone">Phone</label>
+            <input id="b-phone" type="tel" maxlength="30">
+            <label for="b-whatsapp">WhatsApp number, with country code</label>
+            <input id="b-whatsapp" type="tel" maxlength="20" placeholder="+919876543210">
+            <label for="b-email">Email</label>
+            <input id="b-email" type="email" maxlength="100">
+            <label for="b-address">Address</label>
+            <textarea id="b-address" rows="3" maxlength="200"></textarea>
+            <label for="b-footer">Footer text</label>
+            <textarea id="b-footer" rows="3" maxlength="300"></textarea>
+
+            <div class="form-actions">
+              <button type="submit" class="button">Save</button>
+              <button type="button" id="branding-undo" class="button secondary">Undo changes</button>
+              <button type="button" id="branding-reset" class="button secondary">Reset to defaults</button>
+            </div>
+          </form>
+
+          <section class="panel preview-panel" aria-label="Preview">
+            <h2>Preview</h2>
+            <div id="branding-preview" class="branding-preview">
+              <header class="site-header"><span class="brand"></span><p class="tagline"></p></header>
+              <div class="content">
+                <div class="hero" hidden></div>
+                <h1>Our cakes</h1>
+                <div class="card preview-card"><div class="preview-photo"></div><h2>Wedding</h2><p class="muted">12 photos</p></div>
+                <p>Text looks like this, and <a href="#branding">links like this</a>.</p>
+              </div>
+              <footer class="site-footer"></footer>
+            </div>
+          </section>
         </div>
-        <p id="photos-empty" class="muted" hidden>No photos yet.</p>
-        <ul id="photo-list" class="admin-photos"></ul>
-      </section>
+      </div>
+
+      <!-- User management (super admins) -->
+      <div id="tab-users" data-panel="users" hidden>
+        <section class="panel">
+          <h1>Users</h1>
+          <form id="add-user-form" class="inline-form" novalidate>
+            <label for="new-user-email">Add an admin by email</label>
+            <div class="row">
+              <input id="new-user-email" type="email" autocomplete="off" placeholder="name@example.com">
+              <button type="submit" class="button">Add admin</button>
+            </div>
+            <p class="hint">They get an email with a temporary password and choose their own at first sign-in. Super admins can only be added in the Cognito console or with scripts/create-admin.ps1.</p>
+          </form>
+          <div class="table-wrap">
+            <table class="users-table">
+              <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="users-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 </body>

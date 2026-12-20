@@ -12,7 +12,10 @@
   const POLL_EVERY_MS = 3000;
   const POLL_FOR_MS = 60000;
 
-  const state = { pool: null, pendingUser: null, photos: [], email: '' };
+  const state = { pool: null, pendingUser: null, photos: [], email: '', isSuper: false };
+
+  // Tabs other scripts add, for example admin-branding.js. Each entry: { superOnly, activate }.
+  const tabs = { photos: { superOnly: false, activate: () => {} } };
 
   // ---------- Small helpers ----------
 
@@ -86,10 +89,35 @@
       return;
     }
     state.email = session.getIdToken().decodePayload().email || '';
+    state.isSuper = groups.includes('superadmins');
     $('account-email').textContent = state.email;
+    for (const el of document.querySelectorAll('.super-only')) el.hidden = !state.isSuper;
     showView('console-view');
     showMessage('');
     await loadPhotos();
+    showTab();
+  }
+
+  // ---------- Tabs ----------
+
+  // Shows the tab named in the URL hash (#photos, #branding, #users). Admins only see Photos;
+  // the API refuses the other sections for them anyway (FR-9).
+  function showTab() {
+    let name = location.hash.slice(1) || 'photos';
+    if (!tabs[name] || (tabs[name].superOnly && !state.isSuper)) name = 'photos';
+    for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== name;
+    for (const link of document.querySelectorAll('.tabs a')) {
+      if (link.dataset.tab === name) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    showMessage('');
+    tabs[name].activate();
+  }
+
+  // Lets another script add a tab. Inputs: name (matches data-panel), whether only super admins may
+  // see it, and a function called each time the tab is shown.
+  function registerTab(name, superOnly, activate) {
+    tabs[name] = { superOnly, activate };
   }
 
   // ---------- API ----------
@@ -450,8 +478,16 @@
 
   // ---------- Start ----------
 
-  // Starts the console: checks configuration, then resumes a saved session or shows the sign-in form.
+  // Starts the console: applies the branding to the header (FR-32), checks configuration, then
+  // resumes a saved session or shows the sign-in form.
   async function start() {
+    if (window.GlazedBranding) {
+      window.GlazedBranding.load({ tagline: false }).then((b) => {
+        if (b && b.businessName) document.title = `Admin | ${b.businessName}`;
+      });
+    } else {
+      document.documentElement.classList.remove('branding-pending');
+    }
     if (!cfg || !Cognito) {
       showMessage('The admin console is not configured. Run scripts/deploy.ps1.');
       return;
@@ -459,10 +495,16 @@
     state.pool = new Cognito.CognitoUserPool({ UserPoolId: cfg.userPoolId, ClientId: cfg.clientId });
     setUpSignIn();
     setUpUpload();
+    window.addEventListener('hashchange', () => { if (!$('console-view').hidden) showTab(); });
     const session = await getSession();
     if (session) await enterConsole(session);
     else showView('sign-in-view');
   }
 
-  start();
+  // Helpers for admin-branding.js and admin-users.js, so they share one session and API client.
+  window.GlazedAdmin = { api, showMessage, displayName, formatSize, postToS3, registerTab, config: cfg };
+
+  // DOMContentLoaded fires after every deferred script has run, so all tabs are registered
+  // before a saved session opens the console.
+  document.addEventListener('DOMContentLoaded', start);
 })();

@@ -61,7 +61,7 @@ $apiCors = aws apigatewayv2 get-apis @aws --query "Items[?ApiEndpoint=='$api'].C
 Check 'API CORS allows only the site' ($apiCors.Count -gt 0 -and ($apiCors | Where-Object { $_ -eq '*' }).Count -eq 0) ($apiCors -join ', ')
 
 # --- Lambda and logs ---
-$fns = @('presign', 'photos', 'build-catalogue') | ForEach-Object { "glazed-$($s.customerName)-$_" }
+$fns = @('presign', 'photos', 'build-catalogue', 'branding', 'users') | ForEach-Object { "glazed-$($s.customerName)-$_" }
 $roles = @($fns | ForEach-Object { aws lambda get-function-configuration --function-name $_ @aws --query Role --output text })
 Check 'each Lambda has its own IAM role' (($roles | Select-Object -Unique).Count -eq $fns.Count)
 $wildcard = $false

@@ -29,8 +29,8 @@ Errors are JSON: `{ "error": "<message>" }`. Messages are safe to show to the us
 | `POST /upload-url` | yes | yes | 403 |
 | `GET /photos` | yes | yes | 403 |
 | `DELETE /photos` | yes | yes | 403 |
-
-Branding and user routes (super admin only) arrive in M5b.
+| `GET /branding`, `PUT /branding`, `POST /branding/asset-url` | 403 | yes | 403 |
+| `GET /users`, `POST /users`, `PATCH /users`, `DELETE /users` | 403 | yes | 403 |
 
 ## POST /upload-url
 
@@ -133,3 +133,111 @@ Response: `204` with no body.
 Errors: `400` for a bad category or id, `404` when the photo does not exist.
 
 The bucket is versioned, so a deleted photo can be restored from the S3 console for 30 days.
+
+## GET /branding (super admin)
+
+Returns the saved settings, the product defaults (for "Reset to defaults") and the font choices.
+
+Response `200`:
+
+```json
+{
+  "branding": {
+    "businessName": "Raasa Bake",
+    "tagline": "Cakes • Pastries • Desserts",
+    "logo": "branding/logo.webp",
+    "favicon": "branding/favicon-192.png",
+    "colors": { "primary": "#462718", "secondary": "#c49a52", "background": "#faf4ec", "text": "#341e13" },
+    "fonts": { "heading": "Georgia", "body": "System" },
+    "hero": { "title": "", "image": "" },
+    "contact": { "phone": "", "email": "", "whatsapp": "", "address": "" },
+    "footer": ""
+  },
+  "defaults": { "businessName": "Cake Shop", "...": "same shape" },
+  "fonts": ["Georgia", "Palatino", "Garamond", "Didot", "System", "Helvetica", "Trebuchet", "Verdana"]
+}
+```
+
+When nothing has been saved yet, `branding` is the defaults. The public site does not use this route; it reads `/branding.json` through CloudFront.
+
+## PUT /branding (super admin)
+
+Saves the full branding object (same shape as above) to `site/branding.json` and clears its CloudFront cache. Visitors see the change within about a minute; measured on the live stack it took 3 seconds.
+
+Response: `204` with no body.
+
+Every value is checked (FR-27). Unknown fields are dropped. Errors return `400` with all problems in one message, for example:
+
+```json
+{ "error": "Text colour must be a colour like #1a2b3c. Logo must be an uploaded image under branding/" }
+```
+
+| Field | Rule |
+|---|---|
+| `businessName` | Required, up to 60 characters |
+| `tagline` | Up to 100 characters |
+| `logo`, `favicon`, `hero.image` | Empty, or a key returned by `POST /branding/asset-url` (`branding/<name>.<png|jpg|jpeg|webp|svg>`) |
+| `colors.*` | `#rrggbb` |
+| `fonts.heading`, `fonts.body` | One of the `fonts` list |
+| `hero.title` | Up to 120 characters |
+| `contact.phone` | Up to 30 characters: digits, spaces, `+ ( ) - .` |
+| `contact.whatsapp` | 6 to 15 digits, optional leading `+`, with the country code |
+| `contact.email` | A valid email address |
+| `contact.address`, `footer` | Up to 200 and 300 characters. Line breaks are kept |
+
+Low colour contrast is not an error. The editor warns below 4.5:1 and asks before saving (FR-30).
+
+## POST /branding/asset-url (super admin)
+
+Gets a presigned POST for a logo, favicon or hero image. Upload it the same way as a photo (see `POST /upload-url`), then put the returned `key` in the branding and save.
+
+Request:
+
+```json
+{ "kind": "logo", "contentType": "image/svg+xml", "fileSize": 18233 }
+```
+
+| Field | Rule |
+|---|---|
+| `kind` | `logo`, `favicon` or `hero` |
+| `contentType` | `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml` |
+| `fileSize` | 1 to 1048576 bytes (1 MB) |
+
+Response `200`: `{ "url", "fields", "key": "branding/logo-3f2a9c0d1b7e4a55.svg" }`. Each upload gets a new name, so a browser never shows an old cached logo. Old images stay in the bucket.
+
+## GET /users (super admin)
+
+Lists every account in the user pool, super admins first.
+
+```json
+{
+  "users": [
+    { "email": "admin@evalentics.com", "group": "superadmins", "enabled": true, "status": "invited" },
+    { "email": "sales@evalentics.com", "group": "admins", "enabled": true, "status": "active" }
+  ]
+}
+```
+
+`status` is `invited` until the person has chosen their own password, then `active`.
+
+## POST /users (super admin)
+
+Creates an `admins` account. Cognito emails a temporary password, valid for 7 days.
+
+Request: `{ "email": "baker@example.com" }`. Response: `201` with `{ "email": "baker@example.com" }`.
+
+Errors: `400` for an invalid email, `409` when the account exists.
+
+## PATCH /users (super admin)
+
+Enables or disables an admin. Disabling also signs the person out everywhere, so they cannot refresh their session. A token already issued keeps working until it expires, at most 60 minutes.
+
+Request: `{ "email": "baker@example.com", "enabled": false }`. Response: `204`.
+
+## DELETE /users (super admin)
+
+Deletes an admin account. Their photos stay on the site.
+
+Request: `{ "email": "baker@example.com" }`. Response: `204`.
+
+Errors for `PATCH` and `DELETE`: `404` when there is no such account, `403` when the account is a super admin. Super admins can only be changed in the Cognito console or created with `scripts/create-admin.ps1 -SuperAdmin` (FR-31). This also means nobody can lock themselves out from the console.

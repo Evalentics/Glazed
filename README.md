@@ -11,6 +11,7 @@ First customer: Raasa Bake, live at https://raasabake.com.
 | `docs/ARCHITECTURE.md` | How it works and why each AWS service is used |
 | `docs/API.md` | The admin API |
 | `docs/ADD-A-CUSTOMER.md` | Step list for a new customer |
+| `docs/EXTENDING.md` | How to add a setting, a branding field or an API endpoint |
 
 ## Prerequisites
 
@@ -109,15 +110,22 @@ If the customer is leaving for good, empty and delete the bucket afterwards. Ver
 ```
 template.yaml           SAM template: bucket, CloudFront, Cognito, API, SQS, Lambdas
 customers/              one settings file per customer
-src/functions/          one folder per Lambda (presign, photos, build-catalogue)
+src/functions/          one folder per Lambda (presign, photos, build-catalogue, branding, users)
 src/shared/             shared logic; config.js holds every limit and setting
-site/                   public site (index.html, app.js, styles.css)
+site/                   public site (index.html, app.js, styles.css); branding.js applies branding.json
 site/admin/             admin console; vendor/ holds the Cognito sign-in library
-scripts/                deploy.ps1, create-admin.ps1, check-stack.ps1
+scripts/                deploy.ps1, create-admin.ps1, check-stack.ps1, branding-seed.js
 docs/                   architecture, API and customer guides
 tests/                  unit tests (node --test)
 ```
 
-## Not done yet
+## Branding and users (super admins)
 
-Milestone M5b (branding editor and user management for super admins) is still open, see `TASKS.md`. Until then, the Raasa Bake colours are the defaults in `site/styles.css`, the logo files sit in the bucket under `branding/`, and admins are added with `scripts/create-admin.ps1`.
+Super admins see two more tabs in the admin console:
+
+- **Branding** (`/admin/#branding`): business name, tagline, logo, favicon, hero image and text, four colours, heading and body fonts, contact details and footer text. A live preview shows the result while you edit. The editor warns when text or links have a contrast below 4.5:1, but you can still save. **Reset to defaults** loads the product look into the form; nothing changes until you press **Save**. Visitors see a saved change within about a minute.
+- **Users** (`/admin/#users`): add an admin by email (Cognito sends the invitation), disable, enable or delete admins. Super admin accounts are shown but can only be changed in the Cognito console or created with `scripts/create-admin.ps1 -SuperAdmin`.
+
+Admins do not see these tabs, and the API refuses them with 403.
+
+The first `branding.json` of a customer comes from the product defaults plus the `branding` section of `customers/<name>.json`, written once by `deploy.ps1`. After that the editor is the only place to change it.

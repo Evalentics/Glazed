@@ -1,18 +1,22 @@
-/* Styles for the public catalogue. Colours and fonts are CSS variables so branding.json can
-   override them later without changing this file (FR-26, built in M5b). */
-
-/* Raasa Bake palette, measured from the client logo. Brown on cream is about 12:1.
-   Gold on cream is only about 2.4:1, so gold is used for lines and decoration, never for text. */
+/* Styles for the public catalogue and the admin console. Colours and fonts are CSS variables;
+   branding.js sets them from each customer's branding.json (FR-26). The values below are the
+   product defaults from src/shared/branding.js, used only if branding.json cannot be loaded. */
 :root {
-  --color-primary: #462718;    /* chocolate brown: links, buttons, headings */
-  --color-secondary: #c49a52;  /* gold: dividers, borders, accents */
-  --color-background: #faf4ec; /* cream, same as the logo background */
-  --color-text: #341e13;       /* darkest brown */
-  --color-muted: #6b5545;      /* soft brown for counts and notes, about 6:1 on cream */
+  --color-primary: #c2185b;    /* links, buttons, brand name */
+  --color-secondary: #f8bbd0;  /* dividers, borders, accents; not used for text */
+  --color-background: #ffffff;
+  --color-text: #222222;
   --font-heading: Georgia, 'Times New Roman', serif;
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius: 10px;
 }
+
+/* Softer text for counts and notes, mixed from the brand colours so it always matches. */
+:root, .branding-preview { --color-muted: color-mix(in srgb, var(--color-text) 72%, var(--color-background)); }
+
+/* Hide the header and footer for the moment it takes to load branding.json, so visitors never see
+   the default look flash before the customer's own. branding.js removes the class. */
+.branding-pending .site-header, .branding-pending .site-footer { visibility: hidden; }
 
 * { box-sizing: border-box; }
 
@@ -35,22 +39,40 @@ a { color: var(--color-primary); }
 
 .muted { color: var(--color-muted); margin: 0; }
 
-/* Header and footer. The logo has a cream background, so the header uses the same cream. */
+/* Header and footer. The header uses the page background, so a logo with a transparent
+   or matching background blends in. */
 .site-header {
   background: var(--color-background);
   border-bottom: 2px solid var(--color-secondary);
   padding: 1rem 1rem 0.75rem;
   text-align: center;
 }
-.brand { display: inline-block; }
-.brand img { display: block; width: 240px; max-width: 70vw; height: auto; }
-/* Spaced capitals, like the tagline in the logo. */
+.brand { display: inline-block; text-decoration: none; }
+.brand img { display: block; width: 240px; max-width: 70vw; max-height: 180px; object-fit: contain; height: auto; margin: 0 auto; }
+/* Without a logo, the business name is shown as text. */
+.brand-text {
+  font-family: var(--font-heading);
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  font-weight: bold;
+  color: var(--color-primary);
+}
+/* Spaced capitals for the tagline. */
 .tagline {
   margin: 0.5rem 0 0;
   color: var(--color-primary);
   font-size: 0.85rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+}
+
+/* Optional hero banner on the home page (FR-25). */
+.hero { margin: 0 0 1.5rem; text-align: center; }
+.hero img { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: var(--radius); }
+.hero-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.2rem, 3.5vw, 1.8rem);
+  color: var(--color-primary);
+  margin: 0.75rem 0 0;
 }
 
 .site-footer {
@@ -60,6 +82,10 @@ a { color: var(--color-primary); }
   text-align: center;
   font-size: 0.9rem;
 }
+.site-footer p { margin: 0.4rem 0; }
+.footer-text, .contact li span:last-child { white-space: pre-line; }
+.contact { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1.5rem; }
+.contact-label { font-weight: 600; }
 
 .content { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 .status { color: var(--color-muted); text-align: center; }

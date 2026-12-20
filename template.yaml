@@ -561,6 +561,96 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             # No ScalingConfig: Lambda refuses a MaximumConcurrency above the reserved concurrency (1),
             # and the reserved concurrency already limits the queue to one run at a time.
 
+  BrandingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-branding'
+      RetentionInDays: 14
+  UsersLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-users'
+      RetentionInDays: 14
+
+  # GET/PUT /branding and POST /branding/asset-url, for super admins only (FR-25 to FR-29).
+  # Can read and write only branding.json and files under branding/.
+  BrandingFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: BrandingLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-branding'
+      Handler: functions/branding/index.handler
+      Environment:
+        Variables:
+          DISTRIBUTION_ID: !Ref SiteDistribution
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${SiteBucket.Arn}/site/branding.json'
+            # Needed so a missing branding.json reads as "not found" instead of "access denied".
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+              Condition:
+                StringEquals:
+                  s3:prefix: site/branding.json
+            # Presigned uploads of logos, favicons and hero images.
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${SiteBucket.Arn}/branding/*'
+            - Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+      Events:
+        Get:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: GET, Path: /branding }
+        Put:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: PUT, Path: /branding }
+        AssetUrl:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: POST, Path: /branding/asset-url }
+
+  # GET/POST/PATCH/DELETE /users, for super admins only (FR-31). Works on this user pool only.
+  UsersFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: UsersLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-users'
+      Handler: functions/users/index.handler
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref UserPool
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:ListUsers
+                - cognito-idp:ListUsersInGroup
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminListGroupsForUser
+                - cognito-idp:AdminEnableUser
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:AdminUserGlobalSignOut
+                - cognito-idp:AdminDeleteUser
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        List:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: GET, Path: /users }
+        Create:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: POST, Path: /users }
+        SetEnabled:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: PATCH, Path: /users }
+        Delete:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: DELETE, Path: /users }
+
 Outputs:
   CatalogueQueueUrl:
     Value: !Ref CatalogueQueue

@@ -3,7 +3,7 @@
 'use strict';
 
 (function () {
-  const state = { categories: [], current: null, index: 0, opener: null };
+  const state = { categories: [], current: null, index: 0, opener: null, siteName: document.title };
   const $ = (id) => document.getElementById(id);
 
   // Turns a category name like "wedding-cakes" into "Wedding cakes" for display.
@@ -67,7 +67,7 @@
       item.append(link);
       list.append(item);
     }
-    document.title = 'Raasa Bake';
+    document.title = state.siteName;
     setStatus(state.categories.length === 0 ? 'Photos are coming soon.' : '');
   }
 
@@ -87,7 +87,7 @@
       item.append(button);
       grid.append(item);
     });
-    document.title = `${displayName(cat.name)} | Raasa Bake`;
+    document.title = `${displayName(cat.name)} | ${state.siteName}`;
     setStatus('');
   }
 
@@ -165,11 +165,15 @@
     });
   }
 
-  // Starts the page: loads the catalogue, draws the right view and follows hash changes.
+  // Starts the page: loads branding and the catalogue at the same time, draws the right view and
+  // follows hash changes. Branding failing to load is not fatal; the page keeps its default look.
   async function start() {
     setUpLightbox();
+    const branding = window.GlazedBranding ? window.GlazedBranding.load() : Promise.resolve(null);
     try {
-      state.categories = await loadCategories();
+      const [b, categories] = await Promise.all([branding, loadCategories()]);
+      if (b && b.businessName) state.siteName = b.businessName;
+      state.categories = categories;
     } catch (err) {
       console.error(err);
       setStatus('Sorry, the catalogue could not be loaded. Please try again later.');

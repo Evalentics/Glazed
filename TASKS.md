@@ -15,8 +15,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
 - [x] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas
 - [x] `sam validate` and `sam build` pass
-- [~] Custom domain 
-aasabake.com: ACM certificate requested, waiting for DNS validation records
+- [x] Custom domain `raasabake.com`: ACM certificate issued, attached to CloudFront, DNS records live
 - [x] Deploy stack `glazed-raasa-bake` and check the site loads over HTTPS
 - [x] `README.md` first version, `docs/ARCHITECTURE.md`
 
@@ -43,16 +42,16 @@ aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [x] Upload with progress and errors
 - [x] Photo list and delete with confirmation
 
-- [ ] Default `branding.json`. Move the Raasa Bake look into it: colours from `site/styles.css` (brown `#462718`, gold `#c49a52`, cream `#faf4ec`, text `#341e13`), tagline "Cakes Ã¢â‚¬Â¢ Pastries Ã¢â‚¬Â¢ Desserts", and the logo and favicon already in the bucket under `branding/`. Then put neutral product defaults back in `styles.css`
-- [ ] Default `branding.json`
-- [ ] `branding` Lambda (get, save, asset upload URL)
-- [ ] Branding editor with live preview and contrast check
-- [ ] Public site and admin header apply branding
-- [ ] `users` Lambda and user management screen
-- [ ] `docs/EXTENDING.md`
+## M5b Branding and users
+- [x] Default `branding.json`: product defaults in `src/shared/branding.js`; Raasa Bake's look moved into its own `branding.json`, seeded from `customers/raasa-bake.json`; neutral defaults back in `styles.css`
+- [x] `branding` Lambda (get, save, asset upload URL)
+- [x] Branding editor with live preview and contrast check
+- [x] Public site and admin header apply branding
+- [x] `users` Lambda and user management screen
+- [x] `docs/EXTENDING.md`
 
 ## M6 Hardening and docs
 - [x] Content-Security-Policy and security header check (`scripts/check-stack.ps1`)
 - [x] `scripts/deploy.ps1` and `scripts/create-admin.ps1`
 - [x] `docs/ADD-A-CUSTOMER.md`, final README
-- [~] Full end-to-end check against all acceptance criteria. M1 to M5 and M6 pass on the live stack (browser test 21/21, API test 20/20, stack check 24/24). M5b criteria wait for M5b
+- [x] Full end-to-end check against all acceptance criteria on the live stack: M1 to M5 browser test 21/21, API test 20/20, M5b test 41/41, stack check 24/24

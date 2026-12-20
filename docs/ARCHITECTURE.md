@@ -23,7 +23,7 @@ Admin --> S3 (presigned POST) --> event --> SQS --> build-catalogue
                                                       invalidates CloudFront
 ```
 
-Deployed today (M5): bucket, CloudFront, Cognito, HTTP API, SQS queues, the `build-catalogue`, `presign` and `photos` Lambdas, the public site and the admin console at `/admin/`. See `API.md` for the routes.
+Deployed today (M5b): bucket, CloudFront, Cognito, HTTP API, SQS queues, five Lambdas (`presign`, `photos`, `build-catalogue`, `branding`, `users`), the public site and the admin console at `/admin/` with branding and user management for super admins. See `API.md` for the routes.
 
 ## S3 layout and access
 
@@ -52,6 +52,8 @@ CloudFront uses two origins on the same bucket. The `site` origin has the path `
 | `presign` | Create a presigned POST for a photo | Role can only `PutObject` under `originals/` |
 | `photos` | List and delete photos | Role can list the bucket and delete under `originals/`, `display/`, `thumbs/` |
 | `build-catalogue` | Make thumbnails, rewrite `catalogue.json` | 1024 MB, 120 s, reserved concurrency 1 so rebuilds never overlap |
+| `branding` | Read and save `branding.json`, presign logo and image uploads | Super admins only. Can only touch `site/branding.json` and `branding/` |
+| `users` | List, create, enable, disable and delete admins | Super admins only. Cognito actions on this pool only; super admin accounts are refused |
 
 Every Lambda has its own IAM role and a log group with 14-day retention. All of them run Node.js 22 on arm64 and share code from `src/shared/`.
 
@@ -95,3 +97,12 @@ Measured on the live stack: a photo appears in `catalogue.json` 23 to 25 seconds
 - `site/config.js` holds the API URL, Cognito IDs and upload limits. `scripts/deploy.ps1` writes it from the stack outputs and `src/shared/config.js`, so browser and Lambda limits never drift apart. It is not in Git.
 - Uploads use `XMLHttpRequest` because `fetch` cannot report upload progress. Three files upload at a time.
 - After an upload the console polls `catalogue.json` every 3 seconds until the new photos appear (FR-24).
+## Branding
+
+Each customer's look is one file, `site/branding.json`, served by CloudFront at `/branding.json`.
+
+1. On the first deploy, `scripts/deploy.ps1` writes it from the product defaults (`src/shared/branding.js`) plus the optional `branding` section of `customers/<name>.json`. It never overwrites an existing file.
+2. The super admin edits it in the admin console. The `branding` Lambda validates every value, writes the file and clears its CloudFront cache (FR-27, FR-28). Logos and images upload straight to `branding/` with a presigned POST, each under a new random name.
+3. `site/branding.js` loads the file on every page and applies it: colours and fonts as CSS variables, the logo or name, tagline, hero, contact details and footer (FR-26, FR-32). The admin header and the editor's live preview use the same code. The header and footer stay hidden until the file has loaded, so visitors never see the default look flash first. If the file cannot be loaded, the page shows the defaults from `styles.css`.
+
+Fonts are chosen from a fixed list of web-safe stacks in `config.js`, so no font service is needed and the CSP stays strict. SVG logos are allowed; the CSP stops any script inside an SVG from running.

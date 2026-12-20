@@ -50,21 +50,18 @@ Assert-Ok 'Reading stack outputs'
 foreach ($o in ($raw | ConvertFrom-Json)) { $out[$o.OutputKey] = $o.OutputValue }
 
 # The browser needs the same limits as the Lambdas, so they are copied from src/shared/config.js.
-$limits = node -e "const c=require('./src/shared/config');console.log(JSON.stringify({photoTypes:Object.keys(c.photo.contentTypes),photoMaxBytes:c.photo.maxBytes,categoryPattern:c.categoryPattern.source}))"
+# Node writes the JSON itself, so the font stacks keep their quotes exactly.
+$shared = node -e "const c=require('./src/shared/config');console.log(JSON.stringify({photoTypes:Object.keys(c.photo.contentTypes),photoMaxBytes:c.photo.maxBytes,categoryPattern:c.categoryPattern.source,assetTypes:Object.keys(c.asset.contentTypes),assetMaxBytes:c.asset.maxBytes,fontStacks:c.fonts}))"
 Assert-Ok 'Reading src/shared/config.js'
-$limits = $limits | ConvertFrom-Json
 
-$config = [ordered]@{
-  region         = $s.region
-  userPoolId     = $out.UserPoolId
-  clientId       = $out.UserPoolClientId
-  apiUrl         = $out.ApiUrl
-  photoTypes     = $limits.photoTypes
-  photoMaxBytes  = $limits.photoMaxBytes
-  categoryPattern = $limits.categoryPattern
-}
-$json = $config | ConvertTo-Json -Compress
-$configJs = "// Written by scripts/deploy.ps1 for stack $stack. Do not edit by hand.`nwindow.GLAZED_CONFIG = $json;`n"
+$stackPart = [ordered]@{
+  region     = $s.region
+  userPoolId = $out.UserPoolId
+  clientId   = $out.UserPoolClientId
+  apiUrl     = $out.ApiUrl
+} | ConvertTo-Json -Compress
+$configJs = "// Written by scripts/deploy.ps1 for stack $stack. Do not edit by hand.`n" +
+  "window.GLAZED_CONFIG = Object.assign($stackPart, $shared);`n"
 [System.IO.File]::WriteAllText((Join-Path $repo 'site/config.js'), $configJs)
 
 Write-Host "Uploading site to s3://$($out.BucketName)/site/ ..."
@@ -76,6 +73,24 @@ Assert-Ok 'Uploading site files'
 aws s3 cp site/config.js "s3://$($out.BucketName)/site/config.js" @aws `
   --content-type 'text/javascript; charset=utf-8' --cache-control 'no-cache' --only-show-errors
 Assert-Ok 'Uploading config.js'
+
+# First deploy only: write branding.json from the defaults and the customer file. After that the
+# super admin's saved branding is the source of truth and is never overwritten (FR-33).
+# list-objects-v2 is used instead of head-object, because a missing object makes head-object write
+# to stderr, which PowerShell 5.1 turns into a fatal error under $ErrorActionPreference = 'Stop'.
+$found = aws s3api list-objects-v2 --bucket $out.BucketName --prefix site/branding.json @aws --query 'Contents[0].Key' --output text
+Assert-Ok 'Checking for branding.json'
+if ($found -ne 'site/branding.json') {
+  Write-Host 'No branding.json yet. Writing the starting branding...'
+  # Node writes the file, because PowerShell 5.1 would garble non-ASCII text such as "•" in a pipe.
+  $seedFile = Join-Path ([System.IO.Path]::GetTempPath()) "glazed-branding-$($s.customerName).json"
+  node scripts/branding-seed.js $settingsFile $seedFile
+  Assert-Ok 'Building the starting branding'
+  aws s3 cp $seedFile "s3://$($out.BucketName)/site/branding.json" @aws `
+    --content-type 'application/json' --cache-control 'public, max-age=60' --only-show-errors
+  Assert-Ok 'Uploading branding.json'
+  Remove-Item $seedFile
+}
 
 # One wildcard path counts as a single invalidation (the first 1,000 a month are free).
 $inv = aws cloudfront create-invalidation --distribution-id $out.DistributionId --paths '/*' `

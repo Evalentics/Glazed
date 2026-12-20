@@ -80,15 +80,24 @@ Remove any old A or AAAA records for `@` and `www` first, for example parking pa
 
 ## 6. Branding
 
-Until the branding editor (M5b) exists:
+Each customer's look lives in their own `branding.json`. Nothing in the shared site files is customer-specific.
 
-1. Put the logo and favicon in the bucket under `branding/` (`logo.webp`, `favicon-32.png`, `favicon-192.png`). A transparent background works best.
-2. Edit the colour variables at the top of `site/styles.css` and the name and tagline in `site/index.html`.
-3. Run `./scripts/deploy.ps1 -Customer sweet-crumbs -SiteOnly`.
+The easy way: sign in at `/admin/` as the super admin, open **Branding**, upload the logo and favicon, set the name, tagline, colours, fonts and contact details, and press **Save**. The preview shows the result before saving, and visitors see it within about a minute.
 
-Keep brown-on-cream style text contrast at 4.5:1 or more. Light accent colours such as gold are fine for lines and borders but not for text.
+Optional: put a starting look in the customer file before the first deploy, so the site never shows the product defaults:
 
-> These site files are shared by all customers, so this step changes every customer's look on their next deploy. M5b moves branding into each customer's own `branding.json` and removes this limitation.
+```json
+"branding": {
+  "businessName": "Sweet Crumbs",
+  "tagline": "Custom cakes",
+  "colors": { "primary": "#7a2e4a", "secondary": "#e8c3cf", "background": "#fffaf6", "text": "#2b1d22" },
+  "fonts": { "heading": "Palatino", "body": "System" }
+}
+```
+
+`deploy.ps1` writes it only when the bucket has no `branding.json` yet, so it never overwrites what the super admin saved later. Logos must be uploaded through the editor, or copied to `branding/` in the bucket and named in the file as `"logo": "branding/logo.webp"`.
+
+Keep text and primary colours at a contrast of 4.5:1 or more on the background; the editor warns when they are lower. Light accent colours such as gold are fine as the secondary colour, which is used only for lines and borders.
 
 ## 7. Check
 

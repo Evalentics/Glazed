@@ -185,7 +185,7 @@ Super admin only:
 
 | Method and path | Request | Response |
 |---|---|---|
-| `GET /branding` | none | current `branding.json` |
+| `GET /branding` | none | `{ branding, defaults, fonts }`: the current `branding.json`, the product defaults for "reset to defaults" (FR-29) and the font choices |
 | `PUT /branding` | branding object | `204` |
 | `POST /branding/asset-url` | `{ kind: "logo"|"favicon"|"hero", contentType, fileSize }` | presigned POST |
 | `GET /users` | none | `{ users: [{ email, group, enabled }] }` |
