@@ -1,0 +1,62 @@
+// Pure logic for the catalogue: what needs processing and what catalogue.json should contain.
+// No AWS calls here, so it can be unit tested.
+
+const keys = require('./keys');
+const config = require('./config');
+
+// Works out which photos still need images and which generated images are left over.
+// Inputs: originals [{ category, id, key }], and the existing thumb and display keys (arrays of strings).
+// Returns { toProcess: originals missing a thumb or display image, orphans: generated keys with no original }.
+function planSync(originals, thumbKeys, displayKeys) {
+  const thumbSet = new Set(thumbKeys);
+  const displaySet = new Set(displayKeys);
+  const toProcess = originals.filter(
+    (o) => !thumbSet.has(keys.thumbKey(o.category, o.id)) || !displaySet.has(keys.displayKey(o.category, o.id))
+  );
+
+  const known = new Set(originals.map((o) => `${o.category}/${o.id}`));
+  const hasOriginal = (parsed) => parsed && known.has(`${parsed.category}/${parsed.id}`);
+  const orphans = [
+    ...thumbKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.thumbs))),
+    ...displayKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.display))),
+  ];
+  return { toProcess, orphans };
+}
+
+// Builds the catalogue object. Inputs: photos [{ category, id, uploadedAt }] that already have both images,
+// and the generation time. Returns the catalogue. Categories and photos are sorted so the same input always
+// gives the same output (FR-23), and categories without photos do not appear (FR-6, FR-18).
+function buildCatalogue(photos, generatedAt) {
+  const byCategory = new Map();
+  for (const p of photos) {
+    if (!byCategory.has(p.category)) byCategory.set(p.category, []);
+    byCategory.get(p.category).push(p);
+  }
+
+  const categories = [...byCategory.keys()].sort().map((name) => {
+    const list = byCategory.get(name).sort(
+      (a, b) => a.uploadedAt.localeCompare(b.uploadedAt) || a.id.localeCompare(b.id)
+    );
+    return {
+      name,
+      count: list.length,
+      photos: list.map((p) => ({
+        id: p.id,
+        thumb: keys.thumbKey(name, p.id),
+        display: keys.displayKey(name, p.id),
+        uploadedAt: p.uploadedAt,
+      })),
+    };
+  });
+
+  return { generatedAt, categories };
+}
+
+// Compares two catalogues ignoring generatedAt. Returns true when the photo lists are the same,
+// so the Lambda can skip a pointless write and cache invalidation.
+function sameContent(a, b) {
+  if (!a || !b) return false;
+  return JSON.stringify(a.categories) === JSON.stringify(b.categories);
+}
+
+module.exports = { planSync, buildCatalogue, sameContent };

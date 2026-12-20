@@ -20,10 +20,10 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `README.md` first version, `docs/ARCHITECTURE.md`
 
 ## M2 Catalogue builder
-- [ ] Shared helpers: S3 key parsing, validation
-- [ ] `build-catalogue` Lambda: thumbnails, display images, `catalogue.json`
-- [ ] SQS queue with batching window, CloudFront invalidation
-- [ ] Unit tests for key parsing and catalogue building
+- [x] Shared helpers: S3 key parsing, validation
+- [~] `build-catalogue` Lambda: thumbnails, display images, `catalogue.json`
+- [~] SQS queue with batching window, CloudFront invalidation
+- [x] Unit tests for key parsing and catalogue building
 
 ## M3 Public site
 - [ ] Home page with category cards

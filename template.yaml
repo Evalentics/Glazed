@@ -51,6 +51,8 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
   # Only CloudFront can read it (see SiteBucketPolicy).
   SiteBucket:
     Type: AWS::S3::Bucket
+    # The bucket may only be created after the queue policy lets S3 send messages.
+    DependsOn: CatalogueQueuePolicy
     # Keep photos if the stack is deleted by mistake. Remove the bucket by hand when decommissioning.
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
@@ -77,6 +79,23 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
               NoncurrentDays: 30
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
+      # Any photo added to or removed from originals/ sends a message to the rebuild queue (FR-20).
+      NotificationConfiguration:
+        QueueConfigurations:
+          - Event: 's3:ObjectCreated:*'
+            Queue: !GetAtt CatalogueQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: originals/
+          - Event: 's3:ObjectRemoved:*'
+            Queue: !GetAtt CatalogueQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: originals/
       # The browser uploads straight to S3 with presigned POST, so the bucket needs CORS.
       # The CloudFront domain is not known here without a circular reference, so the
       # origin is set by scripts/deploy.ps1 after the first deploy (see M2 and M6).
@@ -352,6 +371,49 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
         AllowHeaders: [Authorization, Content-Type]
         MaxAge: 600
 
+  # Messages that failed several times land here instead of being lost. Kept 14 days for inspection.
+  CatalogueDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'glazed-${CustomerName}-catalogue-dlq'
+      MessageRetentionPeriod: 1209600
+
+  # Collects "photo added or removed" events so a bulk upload leads to one or a few rebuilds (NFR-15).
+  CatalogueQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'glazed-${CustomerName}-catalogue'
+      # AWS advises at least six times the function timeout (120 s), so a message is not
+      # delivered again while the first run is still working.
+      VisibilityTimeout: 720
+      MessageRetentionPeriod: 86400
+      # Rebuilds are safe to repeat. The count is high because with reserved concurrency of 1,
+      # Lambda throttling during a busy period also counts as a delivery attempt.
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt CatalogueDeadLetterQueue.Arn
+        maxReceiveCount: 10
+
+  # Allows S3 (from this bucket only) to send messages to the queue.
+  CatalogueQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref CatalogueQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: s3.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt CatalogueQueue.Arn
+            Condition:
+              # The bucket name is spelled out here because referring to the bucket would create a loop.
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:aws:s3:::glazed-${CustomerName}-${AWS::AccountId}'
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
   # Each function has its own log group so retention is 14 days (NFR-8).
   PresignLogGroup:
     Type: AWS::Logs::LogGroup
@@ -433,6 +495,9 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
       Timeout: 120
       # One run at a time, so two rebuilds can never overwrite each other's catalogue.json (FR-23).
       ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          DISTRIBUTION_ID: !Ref SiteDistribution
       Policies:
         - Statement:
             - Effect: Allow
@@ -449,8 +514,31 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: s3:PutObject
               Resource: !Sub '${SiteBucket.Arn}/site/catalogue.json'
+            # Clears the cached catalogue.json so visitors see new photos quickly (FR-22).
+            - Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+            # Reads the existing catalogue to skip a rewrite when nothing changed.
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/site/catalogue.json'
+      Events:
+        PhotoChanged:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt CatalogueQueue.Arn
+            # Wait up to 30 s or 100 messages, whichever comes first, then rebuild once (NFR-15).
+            BatchSize: 100
+            MaximumBatchingWindowInSeconds: 30
+            # Two is the lowest value Lambda allows. The function's own limit of 1 still applies.
+            ScalingConfig:
+              MaximumConcurrency: 2
 
 Outputs:
+  CatalogueQueueUrl:
+    Value: !Ref CatalogueQueue
+  CatalogueDeadLetterQueueUrl:
+    Value: !Ref CatalogueDeadLetterQueue
   ApiUrl:
     Value: !Sub 'https://${AdminApi}.execute-api.${AWS::Region}.amazonaws.com'
   UserPoolId:

@@ -1,0 +1,9 @@
+{
+  "name": "glazed-functions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runtime dependencies of the Lambda functions. The AWS SDK is already provided by the Lambda runtime.",
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}
