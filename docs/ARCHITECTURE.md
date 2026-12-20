@@ -23,7 +23,7 @@ Admin --> S3 (presigned POST) --> event --> SQS --> build-catalogue
                                                       invalidates CloudFront
 ```
 
-Deployed today (M2): bucket, CloudFront, Cognito, HTTP API, SQS queues and the working `build-catalogue` Lambda. `presign` and `photos` are still placeholders until M4.
+Deployed today (M4): bucket, CloudFront, Cognito, HTTP API, SQS queues and working `build-catalogue`, `presign` and `photos` Lambdas. See `API.md` for the routes.
 
 ## S3 layout and access
 
@@ -34,7 +34,7 @@ Deployed today (M2): bucket, CloudFront, Cognito, HTTP API, SQS queues and the w
 | `display/`, `thumbs/` | CloudFront | `build-catalogue` |
 | `branding/` | CloudFront | browser through a presigned POST (super admin) |
 
-The bucket blocks all public access. The bucket policy lets only this CloudFront distribution read `site/`, `display/`, `thumbs/` and `branding/`. Versioning is on and old versions expire after 30 days.
+The bucket blocks all public access. Its CORS rule accepts browser `POST` uploads only from the site's own addresses. The bucket policy lets only this CloudFront distribution read `site/`, `display/`, `thumbs/` and `branding/`. Versioning is on and old versions expire after 30 days.
 
 CloudFront uses two origins on the same bucket. The `site` origin has the path `/site`, so `/` maps to `site/index.html`. The `media` origin has no path and serves `thumbs/*`, `display/*` and `branding/*`. A CloudFront function adds `index.html` to folder requests such as `/admin/`.
 

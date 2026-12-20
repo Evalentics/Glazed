@@ -32,10 +32,10 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Deep links with URL hash
 
 ## M4 Admin APIs
-- [ ] Group check helper (`admins`, `superadmins`)
-- [ ] `POST /upload-url` (presigned POST with size and type limits)
-- [ ] `GET /photos` and `DELETE /photos`
-- [ ] `docs/API.md`
+- [x] Group check helper (`admins`, `superadmins`)
+- [x] `POST /upload-url` (presigned POST with size and type limits)
+- [x] `GET /photos` and `DELETE /photos`
+- [x] `docs/API.md`
 
 ## M5 Admin UI
 - [ ] Login with Cognito, forced password change

@@ -56,6 +56,9 @@ module.exports = {
     superAdmin: 'superadmins',
   },
 
+  // A presigned upload link works for 5 minutes, long enough for a slow phone upload of 10 MB.
+  uploadUrlExpirySeconds: 300,
+
   // Wait up to 30 seconds so a bulk upload causes one rebuild, not many (NFR-15).
   batchingWindowSeconds: 30,
 };

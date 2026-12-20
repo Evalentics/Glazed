@@ -96,10 +96,19 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
                 Rules:
                   - Name: prefix
                     Value: originals/
-      # The browser uploads straight to S3 with presigned POST, so the bucket needs CORS.
-      # The CloudFront domain is not known here without a circular reference, so the
-      # origin is set by scripts/deploy.ps1 after the first deploy (see M2 and M6).
-      # Until then uploads are not possible, which is fine for M1.
+      # The browser uploads straight to S3 with a presigned POST, so S3 must accept POST from the
+      # site's own addresses only (NFR-3). The signed policy still decides what may be uploaded.
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [POST]
+            AllowedOrigins: !If
+              - HasCustomDomain
+              - - !Sub 'https://${SiteDistribution.DomainName}'
+                - !Sub 'https://${DomainName}'
+                - !Sub 'https://www.${DomainName}'
+              - - !Sub 'https://${SiteDistribution.DomainName}'
+            AllowedHeaders: ['*']
+            MaxAge: 3000
 
   # Lets CloudFront sign its requests to S3, so the bucket can stay private.
   SiteOAC:
@@ -173,14 +182,18 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
         Origins:
           # Static site files live under site/ in the bucket.
           - Id: site
-            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            # Built from the bucket name instead of the bucket itself, so the bucket's CORS rule can
+            # refer to this distribution without a circular reference.
+            DomainName: !Sub 'glazed-${CustomerName}-${AWS::AccountId}.s3.${AWS::Region}.amazonaws.com'
             OriginPath: /site
             S3OriginConfig:
               OriginAccessIdentity: ''
             OriginAccessControlId: !GetAtt SiteOAC.Id
           # Photos and branding assets sit at the bucket root, so they need an origin without a path.
           - Id: media
-            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            # Built from the bucket name instead of the bucket itself, so the bucket's CORS rule can
+            # refer to this distribution without a circular reference.
+            DomainName: !Sub 'glazed-${CustomerName}-${AWS::AccountId}.s3.${AWS::Region}.amazonaws.com'
             S3OriginConfig:
               OriginAccessIdentity: ''
             OriginAccessControlId: !GetAtt SiteOAC.Id
@@ -361,12 +374,12 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             IdentitySource: $request.header.Authorization
       # Only the site's own CloudFront domain may call the API from a browser (NFR-3).
       CorsConfiguration:
-        AllowOrigins: !If
-          - HasCustomDomain
-          - - !Sub 'https://${SiteDistribution.DomainName}'
-            - !Sub 'https://${DomainName}'
-            - !Sub 'https://www.${DomainName}'
-          - - !Sub 'https://${SiteDistribution.DomainName}'
+        # The condition is applied per item on purpose. With one !If around the whole list,
+        # SAM wraps the entire CORS block in the condition and API Gateway silently ignores it.
+        AllowOrigins:
+          - !Sub 'https://${SiteDistribution.DomainName}'
+          - !If [HasCustomDomain, !Sub 'https://${DomainName}', !Ref 'AWS::NoValue']
+          - !If [HasCustomDomain, !Sub 'https://www.${DomainName}', !Ref 'AWS::NoValue']
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
         AllowHeaders: [Authorization, Content-Type]
         MaxAge: 600
