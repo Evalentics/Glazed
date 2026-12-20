@@ -213,6 +213,8 @@ Errors use `{ "error": "<message>" }` with 400 (validation), 401, 403, 500.
 ```
 glazed/
 ├─ REQUIREMENTS.md
+├─ TASKS.md                       # task tracker per milestone
+├─ docs/                          # ARCHITECTURE, API, ADD-A-CUSTOMER, EXTENDING
 ├─ README.md
 ├─ template.yaml                  # SAM template
 ├─ package.json
