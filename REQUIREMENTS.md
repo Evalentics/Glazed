@@ -257,4 +257,4 @@ Resolved:
 - Categories cannot be deleted. They disappear when empty (FR-18).
 - Branding is customizable per customer by the super admin (5.5).
 - First users: super admin `admin@evalentics.com`, customer admin `sales@evalentics.com`.
--  AWS account `897768184156`, region `us-east-1`, SSO profile `AdministratorAccess-897768184156`.
+- AWS account `897768184156`, region `us-east-1`, SSO profile `AdministratorAccess-897768184156`.
