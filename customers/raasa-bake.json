@@ -1,0 +1,9 @@
+{
+  "customerName": "raasa-bake",
+  "customerAdminEmail": "sales@evalentics.com",
+  "superAdminEmail": "admin@evalentics.com",
+  "domainName": "raasabake.com",
+  "certificateArn": "arn:aws:acm:us-east-1:897768184156:certificate/ad43f1e8-fa85-43ad-a451-287e024e4fc4",
+  "awsProfile": "AdministratorAccess-897768184156",
+  "region": "us-east-1"
+}

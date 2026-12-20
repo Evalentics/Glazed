@@ -1,0 +1,6 @@
+# Third-party code, kept as shipped.
+site/admin/vendor/
+# Generated at deploy time.
+site/config.js
+node_modules/
+.aws-sam/

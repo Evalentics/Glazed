@@ -1,0 +1,118 @@
+/* Admin console styles. Builds on /styles.css, so colours come from the same variables. */
+
+.admin-header { position: relative; }
+.admin-header .tagline { margin-top: 0.25rem; }
+.account {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+@media (min-width: 720px) {
+  .account { position: absolute; top: 1rem; right: 1rem; margin: 0; }
+}
+
+.admin { max-width: 960px; }
+.panel {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, var(--color-secondary) 40%, transparent);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.panel.narrow { max-width: 420px; margin-left: auto; margin-right: auto; }
+.panel h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+.panel h2 { font-size: 1.3rem; margin: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+
+label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
+label.inline { display: inline-flex; gap: 0.35rem; align-items: center; font-weight: normal; margin-right: 1rem; }
+input[type="email"], input[type="password"], input[type="text"], select {
+  width: 100%;
+  max-width: 360px;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  color: var(--color-text);
+  background: #fff;
+  border: 1px solid #b9a58d;
+  border-radius: 6px;
+}
+fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+legend { font-weight: 600; margin-bottom: 0.25rem; }
+.hint { color: var(--color-muted); font-size: 0.85rem; margin: 0.25rem 0 0; }
+
+.button {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.6rem 1.2rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-background);
+  background: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.button:hover { filter: brightness(1.15); }
+.button:disabled { opacity: 0.6; cursor: wait; }
+.button.secondary { color: var(--color-primary); background: transparent; margin-top: 0; }
+.button.danger { color: #fff; background: #a3261b; border-color: #a3261b; }
+.account .button { padding: 0.35rem 0.8rem; }
+
+.message { padding: 0.75rem 1rem; border-radius: 6px; background: #fde8e6; color: #7a1c13; border: 1px solid #f0b8b2; }
+.message.ok { background: #eaf5e6; color: #24521a; border-color: #b9dcae; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Upload */
+.drop-zone {
+  border: 2px dashed var(--color-secondary);
+  border-radius: var(--radius);
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: color-mix(in srgb, var(--color-secondary) 8%, #fff);
+}
+.drop-zone p { margin: 0 0 0.5rem; }
+.drop-zone.dragging { background: color-mix(in srgb, var(--color-secondary) 25%, #fff); }
+.drop-zone:focus-within { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+.upload-list { list-style: none; padding: 0; margin: 1rem 0 0; }
+.upload-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eee3d3;
+}
+.upload-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-list progress { width: 100%; accent-color: var(--color-primary); }
+.upload-list .state { grid-column: 1 / -1; font-size: 0.85rem; color: var(--color-muted); }
+.upload-list .error .state { color: #a3261b; font-weight: 600; }
+.upload-list .done .state { color: #24521a; }
+
+/* Photo list */
+.admin-photos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1rem;
+}
+.admin-photos li { border: 1px solid #eee3d3; border-radius: var(--radius); overflow: hidden; background: #fff; }
+.admin-photos img, .admin-photos .pending {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--color-secondary) 20%, #fff);
+}
+.admin-photos .pending { display: flex; align-items: center; justify-content: center; font-size: 0.85rem; color: var(--color-muted); }
+.admin-photos .meta { padding: 0.5rem; font-size: 0.8rem; color: var(--color-muted); }
+.admin-photos .button { margin: 0 0.5rem 0.5rem; padding: 0.3rem 0.7rem; font-size: 0.85rem; }

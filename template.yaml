@@ -540,9 +540,11 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
           Type: SQS
           Properties:
             Queue: !GetAtt CatalogueQueue.Arn
-            # Wait up to 30 s or 100 messages, whichever comes first, then rebuild once (NFR-15).
+            # Wait up to 5 s or 100 messages, whichever comes first, then rebuild once (NFR-15).
+            # Measured: with 30 s a new photo reached the site after about 48 s, and with 10 s after 20 to 29 s,
+            # too close to FR-24's 30 s. Rebuilds only process new photos, so extra runs cost very little.
             BatchSize: 100
-            MaximumBatchingWindowInSeconds: 30
+            MaximumBatchingWindowInSeconds: 5
             # No ScalingConfig: Lambda refuses a MaximumConcurrency above the reserved concurrency (1),
             # and the reserved concurrency already limits the queue to one run at a time.
 

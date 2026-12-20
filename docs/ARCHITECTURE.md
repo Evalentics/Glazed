@@ -23,7 +23,7 @@ Admin --> S3 (presigned POST) --> event --> SQS --> build-catalogue
                                                       invalidates CloudFront
 ```
 
-Deployed today (M4): bucket, CloudFront, Cognito, HTTP API, SQS queues and working `build-catalogue`, `presign` and `photos` Lambdas. See `API.md` for the routes.
+Deployed today (M5): bucket, CloudFront, Cognito, HTTP API, SQS queues, the `build-catalogue`, `presign` and `photos` Lambdas, the public site and the admin console at `/admin/`. See `API.md` for the routes.
 
 ## S3 layout and access
 
@@ -79,8 +79,19 @@ About 25 to 160 rupees a month per customer at the expected volume. The main cos
 
 1. A photo is added to or removed from `originals/<category>/<id>.<ext>`.
 2. S3 sends an event to the `catalogue` SQS queue.
-3. Lambda waits up to 30 seconds (or 100 messages), then runs `build-catalogue` once for the whole batch.
+3. Lambda waits up to 5 seconds (or 100 messages), then runs `build-catalogue` once for the whole batch.
 4. The function lists `originals/`, `thumbs/` and `display/`, makes missing WebP images (400 px and 1600 px, never enlarged), deletes images whose original is gone, and writes `site/catalogue.json`.
 5. If the catalogue changed, it invalidates `/catalogue.json` in CloudFront.
 
 Keys that do not match the layout are logged and skipped. A photo that fails to resize is logged with its key and left out of the catalogue. Messages that fail 10 times go to the `catalogue-dlq` queue.
+Measured on the live stack: a photo appears in `catalogue.json` 23 to 25 seconds after it lands in S3. About 21 seconds of that is S3, SQS and Lambda delivering the event; the rebuild itself takes about one second. A 30-second window took about 48 seconds, so the window was lowered to meet FR-24.
+
+## Admin console
+
+`/admin/` is plain HTML and JavaScript, like the public site.
+
+- Sign-in uses the Cognito user pool through `amazon-cognito-identity-js` (Apache-2.0), shipped as one file in `site/admin/vendor/`, so no third-party script host is needed. Passwords are checked with SRP and never sent in clear.
+- The library keeps the tokens in the browser's local storage and refreshes them. When the refresh token expires (30 days), the console signs out.
+- `site/config.js` holds the API URL, Cognito IDs and upload limits. `scripts/deploy.ps1` writes it from the stack outputs and `src/shared/config.js`, so browser and Lambda limits never drift apart. It is not in Git.
+- Uploads use `XMLHttpRequest` because `fetch` cannot report upload progress. Three files upload at a time.
+- After an upload the console polls `catalogue.json` every 3 seconds until the new photos appear (FR-24).

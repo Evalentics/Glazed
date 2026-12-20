@@ -119,25 +119,25 @@ Initial users:
 - NFR-12 Documentation: Kept in the repo and updated in the same commit as the change (see section 12).
 - NFR-13 Task tracking: `TASKS.md` lists every task per milestone with a status. It is updated as work progresses, and each milestone ends with a commit that ticks off its tasks.
 - NFR-14 Data safety: S3 versioning is on for the bucket, so accidental deletes of photos or branding can be undone.
-- NFR-15 Batching: Many uploads in a short time must not cause one catalogue rebuild per photo. The rebuild Lambda is triggered through an SQS queue with a 30-second batching window, so a bulk upload leads to one or a few rebuilds.
+- NFR-15 Batching: Many uploads in a short time must not cause one catalogue rebuild per photo. The rebuild Lambda is triggered through an SQS queue with a 5-second batching window, so a bulk upload leads to a few rebuilds rather than one per photo.
 ## 7. Architecture
 
 ```
-Visitor ──► CloudFront ──► S3 (private bucket)
-                              ├─ site/            static HTML, CSS, JS, catalogue.json
-                              ├─ originals/<category>/<id>.<ext>
-                              ├─ display/<category>/<id>.webp
-                              └─ thumbs/<category>/<id>.webp
+Visitor â”€â”€â–º CloudFront â”€â”€â–º S3 (private bucket)
+                              â”œâ”€ site/            static HTML, CSS, JS, catalogue.json
+                              â”œâ”€ originals/<category>/<id>.<ext>
+                              â”œâ”€ display/<category>/<id>.webp
+                              â””â”€ thumbs/<category>/<id>.webp
 
-Admin ──► Cognito (login) ──► JWT
-Admin ──► API Gateway (HTTP API, JWT authorizer)
-            ├─ POST   /upload-url   -> Lambda: presign
-            ├─ GET    /photos       -> Lambda: list
-            └─ DELETE /photos       -> Lambda: delete
-Admin ──► S3 (presigned POST)  ──► S3 event ──► Lambda: build-catalogue
-                                                 ├─ create thumbs and display images (sharp)
-                                                 ├─ write catalogue.json
-                                                 └─ invalidate CloudFront
+Admin â”€â”€â–º Cognito (login) â”€â”€â–º JWT
+Admin â”€â”€â–º API Gateway (HTTP API, JWT authorizer)
+            â”œâ”€ POST   /upload-url   -> Lambda: presign
+            â”œâ”€ GET    /photos       -> Lambda: list
+            â””â”€ DELETE /photos       -> Lambda: delete
+Admin â”€â”€â–º S3 (presigned POST)  â”€â”€â–º S3 event â”€â”€â–º Lambda: build-catalogue
+                                                 â”œâ”€ create thumbs and display images (sharp)
+                                                 â”œâ”€ write catalogue.json
+                                                 â””â”€ invalidate CloudFront
 ```
 
 ### Key decisions
@@ -212,26 +212,26 @@ Errors use `{ "error": "<message>" }` with 400 (validation), 401, 403, 500.
 
 ```
 glazed/
-├─ REQUIREMENTS.md
-├─ TASKS.md                       # task tracker per milestone
-├─ docs/                          # ARCHITECTURE, API, ADD-A-CUSTOMER, EXTENDING
-├─ README.md
-├─ template.yaml                  # SAM template
-├─ package.json
-├─ src/
-│  ├─ functions/
-│  │  ├─ presign/
-│  │  ├─ photos/                  # list and delete
-│  │  └─ build-catalogue/
-│  └─ shared/                     # validation, S3 key helpers
-├─ site/
-│  ├─ index.html, styles.css, app.js
-│  ├─ config.js                   # generated at deploy (API URL, Cognito IDs)
-│  └─ admin/ index.html, admin.js
-├─ scripts/
-│  ├─ deploy.ps1                  # sam build/deploy, sync site, write config.js
-│  └─ create-admin.ps1
-└─ tests/
+â”œâ”€ REQUIREMENTS.md
+â”œâ”€ TASKS.md                       # task tracker per milestone
+â”œâ”€ docs/                          # ARCHITECTURE, API, ADD-A-CUSTOMER, EXTENDING
+â”œâ”€ README.md
+â”œâ”€ template.yaml                  # SAM template
+â”œâ”€ package.json
+â”œâ”€ src/
+â”‚  â”œâ”€ functions/
+â”‚  â”‚  â”œâ”€ presign/
+â”‚  â”‚  â”œâ”€ photos/                  # list and delete
+â”‚  â”‚  â””â”€ build-catalogue/
+â”‚  â””â”€ shared/                     # validation, S3 key helpers
+â”œâ”€ site/
+â”‚  â”œâ”€ index.html, styles.css, app.js
+â”‚  â”œâ”€ config.js                   # generated at deploy (API URL, Cognito IDs)
+â”‚  â””â”€ admin/ index.html, admin.js
+â”œâ”€ scripts/
+â”‚  â”œâ”€ deploy.ps1                  # sam build/deploy, sync site, write config.js
+â”‚  â””â”€ create-admin.ps1
+â””â”€ tests/
 ```
 
 ## 9. Delivery Plan and Acceptance Criteria
@@ -263,6 +263,7 @@ glazed/
 Open questions: none.
 
 Resolved:
+- Batching window lowered from 30 to 5 seconds (NFR-15). Measured on the live stack: with 30 seconds a new photo reached the admin console after about 48 seconds, and with 10 seconds after 20 to 29 seconds, which breaks or nearly breaks FR-24 (30 seconds). Rebuilds only process new photos and never overlap, so extra runs from a bulk upload are cheap.
 - Deployment model: one stack per customer (accepted).
 - First customer: Raasa Bake. `CustomerName` parameter value is `raasa-bake`. Stack name `glazed-raasa-bake`. Resource names derive from it, with the account ID appended where global uniqueness is needed (for example the S3 bucket `glazed-raasa-bake-897768184156`). Default business name in `branding.json` is "Raasa Bake".
 - Categories cannot be deleted. They disappear when empty (FR-18).

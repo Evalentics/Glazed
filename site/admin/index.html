@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!-- Admin console: sign in, upload photos, list and delete them (FR-7 to FR-19, FR-24). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin | Raasa Bake</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/branding/favicon-32.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <!-- config.js is written by scripts/deploy.ps1 with the API URL and Cognito IDs of this stack. -->
+  <script src="/config.js" defer></script>
+  <script src="/admin/vendor/amazon-cognito-identity.min.js" defer></script>
+  <script src="/admin/admin.js" defer></script>
+</head>
+<body>
+  <header class="site-header admin-header">
+    <a class="brand" href="/"><img src="/branding/logo.webp" alt="Raasa Bake" width="160" height="103"></a>
+    <p class="tagline">Admin console</p>
+    <div id="account" class="account" hidden>
+      <span id="account-email"></span>
+      <button id="sign-out" type="button" class="button secondary">Sign out</button>
+    </div>
+  </header>
+
+  <main class="content admin">
+    <p id="message" class="message" role="alert" hidden></p>
+
+    <!-- Sign in -->
+    <section id="sign-in-view" class="panel narrow" hidden>
+      <h1>Sign in</h1>
+      <form id="sign-in-form" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="button">Sign in</button>
+      </form>
+    </section>
+
+    <!-- First sign-in with a temporary password (FR-10) -->
+    <section id="new-password-view" class="panel narrow" hidden>
+      <h1>Choose a new password</h1>
+      <p class="muted">This is your first sign-in. Please replace the temporary password.</p>
+      <form id="new-password-form" novalidate>
+        <label for="new-password">New password</label>
+        <input id="new-password" type="password" autocomplete="new-password" required aria-describedby="password-rules">
+        <p id="password-rules" class="hint">At least 12 characters, with an uppercase letter, a lowercase letter and a number.</p>
+        <label for="new-password-again">Repeat new password</label>
+        <input id="new-password-again" type="password" autocomplete="new-password" required>
+        <button type="submit" class="button">Save password</button>
+      </form>
+    </section>
+
+    <!-- Signed in -->
+    <div id="console-view" hidden>
+      <section class="panel" aria-labelledby="upload-title">
+        <h1 id="upload-title">Upload photos</h1>
+        <form id="upload-form" novalidate>
+          <fieldset>
+            <legend>Category</legend>
+            <label class="inline"><input type="radio" name="category-mode" value="existing" checked> Existing</label>
+            <label class="inline"><input type="radio" name="category-mode" value="new"> New</label>
+            <div id="existing-category-row">
+              <label for="existing-category" class="visually-hidden">Existing category</label>
+              <select id="existing-category"></select>
+            </div>
+            <div id="new-category-row" hidden>
+              <label for="new-category" class="visually-hidden">New category name</label>
+              <input id="new-category" type="text" placeholder="for example wedding-cakes" maxlength="30" aria-describedby="category-rules">
+              <p id="category-rules" class="hint">2 to 30 lowercase letters, digits or hyphens.</p>
+            </div>
+          </fieldset>
+
+          <div id="drop-zone" class="drop-zone">
+            <p>Drag photos here, or</p>
+            <label for="file-input" class="button secondary">Choose photos</label>
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden">
+            <p class="hint">JPEG, PNG or WebP, up to 10 MB each.</p>
+          </div>
+        </form>
+        <ul id="upload-list" class="upload-list" aria-live="polite"></ul>
+        <p id="processing" class="muted" role="status"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="photos-title">
+        <div class="panel-head">
+          <h2 id="photos-title">Photos</h2>
+          <label for="filter-category" class="visually-hidden">Show category</label>
+          <select id="filter-category"></select>
+        </div>
+        <p id="photos-empty" class="muted" hidden>No photos yet.</p>
+        <ul id="photo-list" class="admin-photos"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -59,6 +59,7 @@ module.exports = {
   // A presigned upload link works for 5 minutes, long enough for a slow phone upload of 10 MB.
   uploadUrlExpirySeconds: 300,
 
-  // Wait up to 30 seconds so a bulk upload causes one rebuild, not many (NFR-15).
-  batchingWindowSeconds: 30,
+  // Documented value of the SQS batching window set in template.yaml (MaximumBatchingWindowInSeconds).
+  // 5 seconds keeps new photos well within FR-24's 30 seconds while still batching bulk uploads (NFR-15).
+  batchingWindowSeconds: 5,
 };

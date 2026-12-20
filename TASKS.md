@@ -39,11 +39,11 @@ aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [x] `docs/API.md`
 
 ## M5 Admin UI
-- [ ] Login with Cognito, forced password change
-- [ ] Upload with progress and errors
-- [ ] Photo list and delete with confirmation
+- [x] Login with Cognito, forced password change
+- [x] Upload with progress and errors
+- [x] Photo list and delete with confirmation
 
-- [ ] Default `branding.json`. Move the Raasa Bake look into it: colours from `site/styles.css` (brown `#462718`, gold `#c49a52`, cream `#faf4ec`, text `#341e13`), tagline "Cakes • Pastries • Desserts", and the logo and favicon already in the bucket under `branding/`. Then put neutral product defaults back in `styles.css`
+- [ ] Default `branding.json`. Move the Raasa Bake look into it: colours from `site/styles.css` (brown `#462718`, gold `#c49a52`, cream `#faf4ec`, text `#341e13`), tagline "Cakes â€¢ Pastries â€¢ Desserts", and the logo and favicon already in the bucket under `branding/`. Then put neutral product defaults back in `styles.css`
 - [ ] Default `branding.json`
 - [ ] `branding` Lambda (get, save, asset upload URL)
 - [ ] Branding editor with live preview and contrast check
