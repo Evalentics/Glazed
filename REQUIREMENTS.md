@@ -41,7 +41,7 @@ Initial users:
 - Fewer than 5 admins, fewer than 20 categories, fewer than 2,000 photos.
 - Traffic is low (under 10,000 page views a month).
 - Deployment tooling: AWS CLI configured on the developer machine with permissions to create the stack.
-- Runtime: Node.js 20. Infrastructure: AWS SAM (CloudFormation). Front end: plain HTML, CSS and JavaScript, no framework and no build bundler.
+- Runtime: Node.js 22 (Node.js 20 is deprecated on Lambda). Infrastructure: AWS SAM (CloudFormation). Front end: plain HTML, CSS and JavaScript, no framework and no build bundler.
 
 ## 5. Functional Requirements
 

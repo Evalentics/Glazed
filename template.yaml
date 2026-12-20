@@ -4,6 +4,19 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Glazed cake catalogue portal for one customer
 
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    # arm64 is cheaper than x86_64 and works with sharp.
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    # Every function ships the whole src/ folder so it can use src/shared/.
+    CodeUri: src/
+    Environment:
+      Variables:
+        BUCKET_NAME: !Ref SiteBucket
+
 Parameters:
   CustomerName:
     Type: String
@@ -292,7 +305,129 @@ Resources:
       GroupName: !Ref AdminsGroup
       Username: !Ref CustomerAdminEmail
 
+  # HTTP API for the admin console. The JWT authorizer checks the Cognito token before any
+  # Lambda runs. Group membership (admins or superadmins) is checked inside each Lambda (FR-9).
+  AdminApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}'
+              audience:
+                - !Ref UserPoolClient
+            IdentitySource: $request.header.Authorization
+      # Only the site's own CloudFront domain may call the API from a browser (NFR-3).
+      CorsConfiguration:
+        AllowOrigins:
+          - !Sub 'https://${SiteDistribution.DomainName}'
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: [Authorization, Content-Type]
+        MaxAge: 600
+
+  # Each function has its own log group so retention is 14 days (NFR-8).
+  PresignLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-presign'
+      RetentionInDays: 14
+  PhotosLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-photos'
+      RetentionInDays: 14
+  BuildCatalogueLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-build-catalogue'
+      RetentionInDays: 14
+
+  # POST /upload-url: creates a presigned POST for a photo. Its role can only write to originals/.
+  PresignFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: PresignLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-presign'
+      Handler: functions/presign/index.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${SiteBucket.Arn}/originals/*'
+      Events:
+        Upload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: POST
+            Path: /upload-url
+
+  # GET and DELETE /photos: lists photos and deletes an original with its generated images.
+  PhotosFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: PhotosLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-photos'
+      Handler: functions/photos/index.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+            - Effect: Allow
+              Action: s3:DeleteObject
+              Resource:
+                - !Sub '${SiteBucket.Arn}/originals/*'
+                - !Sub '${SiteBucket.Arn}/display/*'
+                - !Sub '${SiteBucket.Arn}/thumbs/*'
+      Events:
+        List:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: GET
+            Path: /photos
+        Delete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: DELETE
+            Path: /photos
+
+  # Rebuilds thumbnails and catalogue.json. The SQS trigger is added in M2.
+  BuildCatalogueFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: BuildCatalogueLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-build-catalogue'
+      Handler: functions/build-catalogue/index.handler
+      # Image resizing needs more memory and time than the API functions.
+      MemorySize: 1024
+      Timeout: 120
+      # One run at a time, so two rebuilds can never overwrite each other's catalogue.json (FR-23).
+      ReservedConcurrentExecutions: 1
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/originals/*'
+            - Effect: Allow
+              Action: [s3:PutObject, s3:DeleteObject]
+              Resource:
+                - !Sub '${SiteBucket.Arn}/display/*'
+                - !Sub '${SiteBucket.Arn}/thumbs/*'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${SiteBucket.Arn}/site/catalogue.json'
+
 Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${AdminApi}.execute-api.${AWS::Region}.amazonaws.com'
   UserPoolId:
     Value: !Ref UserPool
   UserPoolClientId:
