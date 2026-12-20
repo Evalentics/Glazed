@@ -15,6 +15,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
 - [x] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas
 - [x] `sam validate` and `sam build` pass
+- [~] Custom domain aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [ ] Deploy stack `glazed-raasa-bake` and check the site loads over HTTPS
 - [ ] `README.md` first version, `docs/ARCHITECTURE.md`
 

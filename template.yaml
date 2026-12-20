@@ -33,8 +33,21 @@ Parameters:
     Description: Customer shop owner account, created in the admins group
     AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
 
-Resources:
-  # Private bucket for site files, originals, thumbnails and branding.
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: ACM certificate ARN (us-east-1) covering DomainName and www. Leave empty to use the CloudFront domain only
+  DomainName:
+    Type: String
+    Default: ''
+    Description: Custom domain such as raasabake.com. Needs CertificateArn. DNS is managed outside AWS, so records are added by hand
+
+Conditions:
+  HasCustomDomain: !And
+    - !Not [!Equals [!Ref DomainName, '']]
+    - !Not [!Equals [!Ref CertificateArn, '']]
+
+Resources:  # Private bucket for site files, originals, thumbnails and branding.
   # Only CloudFront can read it (see SiteBucketPolicy).
   SiteBucket:
     Type: AWS::S3::Bucket
@@ -128,6 +141,14 @@ Resources:
         Enabled: true
         Comment: !Sub 'Glazed ${CustomerName}'
         HttpVersion: http2and3
+        # With a custom domain, both the bare domain and www are served, using the ACM certificate.
+        Aliases: !If [HasCustomDomain, [!Ref DomainName, !Sub 'www.${DomainName}'], !Ref 'AWS::NoValue']
+        ViewerCertificate: !If
+          - HasCustomDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - !Ref 'AWS::NoValue'
         # PriceClass_100 (US, Canada, Europe) is the cheapest. Raise it if most visitors are in Asia.
         PriceClass: PriceClass_100
         Origins:
@@ -321,8 +342,12 @@ Resources:
             IdentitySource: $request.header.Authorization
       # Only the site's own CloudFront domain may call the API from a browser (NFR-3).
       CorsConfiguration:
-        AllowOrigins:
-          - !Sub 'https://${SiteDistribution.DomainName}'
+        AllowOrigins: !If
+          - HasCustomDomain
+          - - !Sub 'https://${SiteDistribution.DomainName}'
+            - !Sub 'https://${DomainName}'
+            - !Sub 'https://www.${DomainName}'
+          - - !Sub 'https://${SiteDistribution.DomainName}'
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
         AllowHeaders: [Authorization, Content-Type]
         MaxAge: 600
@@ -436,5 +461,8 @@ Outputs:
     Value: !Ref SiteBucket
   SiteUrl:
     Value: !Sub 'https://${SiteDistribution.DomainName}'
+  CloudFrontDomain:
+    Description: Point the DNS records for the custom domain at this name
+    Value: !GetAtt SiteDistribution.DomainName
   DistributionId:
     Value: !Ref SiteDistribution

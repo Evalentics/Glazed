@@ -19,7 +19,7 @@ The same product is sold to multiple customers. Each customer gets its own deplo
 ### Out of scope (v1)
 - Online ordering, payments, shopping cart.
 - Customer accounts, comments, likes.
-- Custom domain and TLS certificate setup (can be added later).
+- Route 53 hosting. A custom domain is optional per customer: the ACM certificate is requested by hand, DNS is managed outside AWS, and the template takes `DomainName` and `CertificateArn` parameters (Raasa Bake uses `raasabake.com`).
 - Photo editing, watermarking, multi-language.
 - Prices and descriptions (see 10. Future).
 
