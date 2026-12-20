@@ -29,6 +29,7 @@ Errors are JSON: `{ "error": "<message>" }`. Messages are safe to show to the us
 | `POST /upload-url` | yes | yes | 403 |
 | `GET /photos` | yes | yes | 403 |
 | `DELETE /photos` | yes | yes | 403 |
+| `PUT /photos/meta` | yes | yes | 403 |
 | `GET /branding`, `PUT /branding`, `POST /branding/asset-url` | 403 | yes | 403 |
 | `GET /users`, `POST /users`, `PATCH /users`, `DELETE /users` | 403 | yes | 403 |
 
@@ -132,7 +133,43 @@ Response: `204` with no body.
 
 Errors: `400` for a bad category or id, `404` when the photo does not exist.
 
+The photo's name, description and price (`meta/<category>/<id>.json`) are deleted with it.
+
 The bucket is versioned, so a deleted photo can be restored from the S3 console for 30 days.
+
+## PUT /photos/meta
+
+Sets the cake name, description and price of one photo (FR-34). Every field except `category` and `id` is optional. Sending them all empty removes the details.
+
+Request:
+
+```json
+{
+  "category": "wedding",
+  "id": "70f311e1b91f60a2",
+  "name": "Chocolate truffle cake",
+  "description": "Dark chocolate ganache.\nServes 8 to 10.",
+  "price": 1250,
+  "priceNote": "per kg"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `name` | Up to 60 characters |
+| `description` | Up to 300 characters. Line breaks are kept |
+| `price` | Whole rupees, 1 to 1000000. A number, or a string such as `"1,250"`. Empty for no price |
+| `priceNote` | Up to 20 characters, for example `per kg` or `onwards`. Only allowed with a price |
+
+Response `200` with the saved, cleaned values. Empty fields are left out:
+
+```json
+{ "details": { "name": "Chocolate truffle cake", "description": "Dark chocolate ganache.\nServes 8 to 10.", "price": 1250, "priceNote": "per kg" } }
+```
+
+The details reach `catalogue.json`, and so the public site, through the same rebuild as an upload, in about 25 seconds. `GET /photos` does not return details; the admin console reads them from `catalogue.json`.
+
+Errors: `400` with every problem in one message, for example `{ "error": "Price must be a whole number of rupees from 1 to 10,00,000" }`, and `404` when the photo does not exist.
 
 ## GET /branding (super admin)
 

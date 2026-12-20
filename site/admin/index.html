@@ -103,6 +103,34 @@
           <p id="photos-empty" class="muted" hidden>No photos yet.</p>
           <ul id="photo-list" class="admin-photos"></ul>
         </section>
+
+        <!-- Cake name, description and price for one photo (FR-34). A modal dialog keeps focus inside. -->
+        <dialog id="details-dialog" class="details-dialog" aria-labelledby="details-title">
+          <form id="details-form" novalidate>
+            <h2 id="details-title">Cake details</h2>
+            <img id="details-thumb" class="details-thumb" alt="">
+            <label for="d-name">Name</label>
+            <input id="d-name" type="text" maxlength="60" placeholder="for example Chocolate truffle cake">
+            <label for="d-description">Description</label>
+            <textarea id="d-description" rows="4" maxlength="300" placeholder="Flavours, size, serves how many"></textarea>
+            <div class="price-row">
+              <div>
+                <label for="d-price">Price in ₹</label>
+                <input id="d-price" type="text" inputmode="numeric" maxlength="9" placeholder="1200">
+              </div>
+              <div>
+                <label for="d-priceNote">Price note</label>
+                <input id="d-priceNote" type="text" maxlength="20" placeholder="per kg, onwards">
+              </div>
+            </div>
+            <p class="hint">Everything is optional. Leave the price empty to show no price.</p>
+            <p id="details-error" class="message" role="alert" hidden></p>
+            <div class="form-actions">
+              <button type="submit" class="button">Save</button>
+              <button type="button" id="details-cancel" class="button secondary">Cancel</button>
+            </div>
+          </form>
+        </dialog>
       </div>
 
       <!-- Branding editor (super admins) -->

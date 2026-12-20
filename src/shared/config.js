@@ -59,6 +59,14 @@ module.exports = {
     Verdana: 'Verdana, Geneva, sans-serif',
   },
 
+  // Optional details per photo: name, description and price in whole rupees (FR-34).
+  photoDetails: {
+    nameMax: 60,
+    descriptionMax: 300,
+    priceNoteMax: 20,
+    priceMax: 1000000,
+  },
+
   // Generated image widths in pixels, both WebP (FR-21).
   images: {
     thumbWidth: 400,
@@ -71,6 +79,9 @@ module.exports = {
     display: 'display/',
     thumbs: 'thumbs/',
     branding: 'branding/',
+    // One small JSON file per photo with its name, description and price. Not readable from the web;
+    // the catalogue builder copies the details into catalogue.json.
+    meta: 'meta/',
   },
 
   // Files written by the app. They sit under site/ so CloudFront serves them from the site origin.

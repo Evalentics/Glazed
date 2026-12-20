@@ -17,9 +17,29 @@
     return '/' + path;
   }
 
-  // Alt text is the category name plus the photo number (NFR-7).
+  // Alt text is the cake's name when it has one, otherwise the category name plus the photo number (NFR-7).
   function altText(category, i) {
-    return `${displayName(category.name)} cake ${i + 1}`;
+    const photo = category.photos[i];
+    return photo && photo.name ? photo.name : `${displayName(category.name)} cake ${i + 1}`;
+  }
+
+  // Indian rupee format with lakh grouping, for example "₹1,200" or "₹1,25,000".
+  const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+
+  // Formats a photo's price with its note, for example "₹1,200 per kg". Returns '' without a price.
+  function priceText(photo) {
+    if (typeof photo.price !== 'number') return '';
+    return photo.priceNote ? `${rupees.format(photo.price)} ${photo.priceNote}` : rupees.format(photo.price);
+  }
+
+  // Adds a paragraph with a class to a parent, only when there is text. Uses textContent, so
+  // saved text can never become markup.
+  function addText(parent, tag, className, text) {
+    if (!text) return;
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    parent.append(el);
   }
 
   // Fetches catalogue.json. Returns the list of categories that have photos (FR-6).
@@ -85,6 +105,14 @@
       button.addEventListener('click', () => openLightbox(i, button));
       const item = document.createElement('li');
       item.append(button);
+      // Name and price under the thumbnail (FR-35). Photos without details look as before.
+      if (photo.name || priceText(photo)) {
+        const info = document.createElement('div');
+        info.className = 'thumb-info';
+        addText(info, 'p', 'thumb-name', photo.name);
+        addText(info, 'p', 'thumb-price', priceText(photo));
+        item.append(info);
+      }
       grid.append(item);
     });
     document.title = `${displayName(cat.name)} | ${state.siteName}`;
@@ -119,7 +147,14 @@
     const img = $('lightbox-image');
     img.src = imageUrl(photo.display);
     img.alt = altText(state.current, state.index);
-    $('lightbox-caption').textContent = `${state.index + 1} of ${photos.length}`;
+
+    // Name, price and description under the large photo (FR-35), then the position.
+    const caption = $('lightbox-caption');
+    caption.replaceChildren();
+    addText(caption, 'p', 'lightbox-name', photo.name);
+    addText(caption, 'p', 'lightbox-price', priceText(photo));
+    addText(caption, 'p', 'lightbox-description', photo.description);
+    addText(caption, 'p', 'lightbox-count', `${state.index + 1} of ${photos.length}`);
 
     const single = photos.length === 1;
     $('lightbox-prev').hidden = single;

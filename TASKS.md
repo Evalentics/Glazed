@@ -55,3 +55,11 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `scripts/deploy.ps1` and `scripts/create-admin.ps1`
 - [x] `docs/ADD-A-CUSTOMER.md`, final README
 - [x] Full end-to-end check against all acceptance criteria on the live stack: M1 to M5 browser test 21/21, API test 20/20, M5b test 41/41, stack check 24/24
+
+## M7 Cake details (name, description, price)
+- [x] Details rules and limits (`src/shared/details.js`, `config.js`), unit tests
+- [x] `PUT /photos/meta`; delete also removes the details file
+- [x] Catalogue builder reads `meta/` into `catalogue.json`; S3 events for `meta/`
+- [x] Admin console: details on each photo card and an edit form
+- [x] Public site: name and price in the grid, full details in the lightbox, name as alt text
+- [x] Live end-to-end check (25/25) and docs

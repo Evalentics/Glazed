@@ -1,13 +1,15 @@
-// GET /photos and DELETE /photos: lists photos for the admin console and deletes one photo (FR-16, FR-17).
+// GET /photos, DELETE /photos and PUT /photos/meta: lists photos for the admin console, deletes one
+// photo (FR-16, FR-17), and saves a photo's name, description and price (FR-34).
 // S3 is the source of truth, so the list comes from the bucket, not from catalogue.json.
 
-const { S3Client, ListObjectsV2Command, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
+const { S3Client, ListObjectsV2Command, DeleteObjectsCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 
 const config = require('../../shared/config');
 const http = require('../../shared/http');
 const auth = require('../../shared/auth');
 const keys = require('../../shared/keys');
 const { isValidCategory } = require('../../shared/validation');
+const details = require('../../shared/details');
 
 const s3 = new S3Client({});
 const bucket = process.env.BUCKET_NAME;
@@ -62,6 +64,7 @@ async function deletePhoto(event) {
     ...matches.map((p) => ({ Key: p.key })),
     { Key: keys.thumbKey(category, id) },
     { Key: keys.displayKey(category, id) },
+    { Key: keys.metaKey(category, id) },
   ];
   const res = await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: objects, Quiet: true } }));
   if (res.Errors && res.Errors.length > 0) {
@@ -72,11 +75,39 @@ async function deletePhoto(event) {
   return http.empty(204);
 }
 
-// Routes the request by method. Only admins and super admins may use these routes (FR-9).
+// PUT /photos/meta with { category, id, name, description, price, priceNote } (FR-34).
+// Saves the details file; the catalogue builder copies it into catalogue.json within about 30 seconds.
+// Sending all fields empty removes the details.
+async function setDetails(event) {
+  const body = http.readJson(event);
+  const { category, id } = body;
+  if (!isValidCategory(category) || typeof id !== 'string' || !config.idPattern.test(id)) {
+    return http.error(400, 'A valid category and photo id are required');
+  }
+  const { details: values, errors } = details.normalize(body);
+  if (errors.length > 0) return http.error(400, errors.join('. '));
+
+  // Details only make sense for a photo that exists.
+  const exists = (await listOriginals(`${config.prefixes.originals}${category}/${id}.`)).some((p) => p.id === id);
+  if (!exists) return http.error(404, 'Photo not found');
+
+  const Key = keys.metaKey(category, id);
+  if (details.isEmpty(values)) {
+    await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: [{ Key }], Quiet: true } }));
+  } else {
+    await s3.send(new PutObjectCommand({ Bucket: bucket, Key, Body: JSON.stringify(values), ContentType: 'application/json' }));
+  }
+  console.log(`Details of ${category}/${id} saved by ${auth.callerEmail(event)}`);
+  return http.json(200, { details: values });
+}
+
+// Routes the request. Only admins and super admins may use these routes (FR-9).
 exports.handler = http.handle(async (event) => {
   if (!auth.isAdmin(event)) return http.error(403, 'You do not have access to photo management');
-  const method = event.requestContext?.http?.method;
-  if (method === 'GET') return listPhotos(event);
-  if (method === 'DELETE') return deletePhoto(event);
-  return http.error(405, 'Method not allowed');
+  switch (event.routeKey) {
+    case 'GET /photos': return listPhotos(event);
+    case 'DELETE /photos': return deletePhoto(event);
+    case 'PUT /photos/meta': return setDetails(event);
+    default: return http.error(405, 'Method not allowed');
+  }
 });

@@ -10,6 +10,7 @@ Visitor --> CloudFront --> S3 (private bucket)
                               originals/   uploaded photos (not readable from the web)
                               display/     1600 px WebP for the lightbox
                               thumbs/      400 px WebP for the grid
+                              meta/        name, description and price per photo (not readable from the web)
                               branding/    logo, favicon, hero image
 
 Admin --> Cognito (sign in) --> JWT
@@ -32,6 +33,7 @@ Deployed today (M5b): bucket, CloudFront, Cognito, HTTP API, SQS queues, five La
 | `site/` | CloudFront | deploy script, `build-catalogue` (catalogue.json), `branding` Lambda (branding.json) |
 | `originals/` | nobody on the web | browser through a presigned POST, deleted by `photos` |
 | `display/`, `thumbs/` | CloudFront | `build-catalogue` |
+| `meta/` | `build-catalogue` (copies into `catalogue.json`) | `photos` (`PUT /photos/meta`, and delete); `build-catalogue` removes orphans |
 | `branding/` | CloudFront | browser through a presigned POST (super admin) |
 
 The bucket blocks all public access. Its CORS rule accepts browser `POST` uploads only from the site's own addresses. The bucket policy lets only this CloudFront distribution read `site/`, `display/`, `thumbs/` and `branding/`. Versioning is on and old versions expire after 30 days.
@@ -50,7 +52,7 @@ CloudFront uses two origins on the same bucket. The `site` origin has the path `
 | Function | Job | Notes |
 |---|---|---|
 | `presign` | Create a presigned POST for a photo | Role can only `PutObject` under `originals/` |
-| `photos` | List and delete photos | Role can list the bucket and delete under `originals/`, `display/`, `thumbs/` |
+| `photos` | List and delete photos, save their details | Role can list the bucket, delete under `originals/`, `display/`, `thumbs/`, and write or delete under `meta/` |
 | `build-catalogue` | Make thumbnails, rewrite `catalogue.json` | 1024 MB, 120 s, reserved concurrency 1 so rebuilds never overlap |
 | `branding` | Read and save `branding.json`, presign logo and image uploads | Super admins only. Can only touch `site/branding.json` and `branding/` |
 | `users` | List, create, enable, disable and delete admins | Super admins only. Cognito actions on this pool only; super admin accounts are refused |
@@ -79,10 +81,10 @@ About 25 to 160 rupees a month per customer at the expected volume. The main cos
 
 ## Catalogue rebuild
 
-1. A photo is added to or removed from `originals/<category>/<id>.<ext>`.
+1. A photo is added to or removed from `originals/<category>/<id>.<ext>`, or its details file `meta/<category>/<id>.json` is saved or removed.
 2. S3 sends an event to the `catalogue` SQS queue.
 3. Lambda waits up to 5 seconds (or 100 messages), then runs `build-catalogue` once for the whole batch.
-4. The function lists `originals/`, `thumbs/` and `display/`, makes missing WebP images (400 px and 1600 px, never enlarged), deletes images whose original is gone, and writes `site/catalogue.json`.
+4. The function lists `originals/`, `thumbs/`, `display/` and `meta/`, makes missing WebP images (400 px and 1600 px, never enlarged), deletes images and details files whose original is gone, reads each photo's details (name, description, price), checks them again, and writes `site/catalogue.json`. Reading the details files costs about one S3 request per photo with details on each rebuild, which is a fraction of a rupee even at 2,000 photos.
 5. If the catalogue changed, it invalidates `/catalogue.json` in CloudFront.
 
 Keys that do not match the layout are logged and skipped. A photo that fails to resize is logged with its key and left out of the catalogue. Messages that fail 10 times go to the `catalogue-dlq` queue.

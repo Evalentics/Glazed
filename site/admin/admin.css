@@ -196,3 +196,25 @@ textarea {
 .users-table tr.disabled td:not(.actions) { color: var(--color-muted); }
 .users-table .actions { white-space: nowrap; text-align: right; }
 .users-table .actions .button { margin: 0 0 0 0.4rem; padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+
+/* Photo details: name and price on each card, and the edit dialog (FR-34). */
+.admin-photos .meta p { margin: 0; }
+.admin-photos .photo-name { font-weight: 600; color: var(--color-text); }
+.admin-photos .photo-name.empty { font-weight: normal; font-style: italic; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.5rem 0.5rem; }
+.admin-photos .photo-actions .button { margin: 0; }
+
+.details-dialog {
+  width: min(520px, 94vw);
+  border: 0;
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  color: var(--color-text);
+  background: #fff;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+.details-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.details-dialog h2 { margin: 0 0 0.75rem; font-size: 1.3rem; }
+.details-dialog input, .details-dialog textarea { max-width: none; }
+.details-thumb { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; background: #f4f1ec; }
+.price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }

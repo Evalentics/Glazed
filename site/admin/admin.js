@@ -12,7 +12,9 @@
   const POLL_EVERY_MS = 3000;
   const POLL_FOR_MS = 60000;
 
-  const state = { pool: null, pendingUser: null, photos: [], email: '', isSuper: false };
+  // savedDetails: details saved in this session, by "category/id", shown until the catalogue catches up.
+  // editing: the photo whose details form is open.
+  const state = { pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null };
 
   // Tabs other scripts add, for example admin-branding.js. Each entry: { superOnly, activate }.
   const tabs = { photos: { superOnly: false, activate: () => {} } };
@@ -230,6 +232,7 @@
       return;
     }
     state.photos = res.data.photos;
+    await attachDetails(state.photos);
     const names = categories();
     fillSelect($('existing-category'), names);
     fillSelect($('filter-category'), names, 'All categories');
@@ -240,6 +243,107 @@
     if (none) document.querySelector('input[name="category-mode"][value="new"]').checked = true;
     updateCategoryMode();
     renderPhotos();
+  }
+
+  // Adds each photo's name, description and price from catalogue.json (FR-34). Details saved in this
+  // session win, because the catalogue needs about 30 seconds to catch up after a save.
+  async function attachDetails(photos) {
+    const fromCatalogue = new Map();
+    try {
+      const res = await fetch('/catalogue.json', { cache: 'no-store' });
+      if (res.ok) {
+        for (const c of (await res.json()).categories) {
+          for (const p of c.photos) {
+            const { name, description, price, priceNote } = p;
+            fromCatalogue.set(`${c.name}/${p.id}`, { name, description, price, priceNote });
+          }
+        }
+      }
+    } catch {
+      // Without the catalogue the list still works; details just show as empty.
+    }
+    for (const p of photos) {
+      const key = `${p.category}/${p.id}`;
+      p.details = state.savedDetails.get(key) || fromCatalogue.get(key) || {};
+    }
+  }
+
+  // Indian rupee format with lakh grouping, the same as on the public site.
+  const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+
+  // Formats a price with its note, for example "₹1,200 per kg". Returns '' without a price.
+  function priceText(d) {
+    if (typeof d.price !== 'number') return '';
+    return d.priceNote ? `${rupees.format(d.price)} ${d.priceNote}` : rupees.format(d.price);
+  }
+
+  // Opens the details form for one photo.
+  function openDetails(photo, opener) {
+    const d = photo.details || {};
+    state.editing = { photo, opener };
+    $('details-thumb').src = photo.thumbUrl;
+    $('d-name').value = d.name || '';
+    $('d-description').value = d.description || '';
+    $('d-price').value = typeof d.price === 'number' ? String(d.price) : '';
+    $('d-priceNote').value = d.priceNote || '';
+    $('details-error').hidden = true;
+    $('details-dialog').showModal();
+    $('d-name').focus();
+  }
+
+  // Saves the details form through the API and updates the list (FR-34).
+  async function saveDetails(e) {
+    e.preventDefault();
+    const { photo } = state.editing;
+    const error = $('details-error');
+    const priceRaw = $('d-price').value.replace(/[,\s₹]/g, '');
+    if (priceRaw && !/^[1-9][0-9]*$/.test(priceRaw)) {
+      error.textContent = 'Please enter the price as a whole number of rupees, for example 1200.';
+      error.hidden = false;
+      $('d-price').focus();
+      return;
+    }
+    const body = {
+      category: photo.category,
+      id: photo.id,
+      name: $('d-name').value,
+      description: $('d-description').value,
+      price: priceRaw ? Number(priceRaw) : '',
+      priceNote: $('d-priceNote').value,
+    };
+    const button = e.submitter || $('details-form').querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const res = await api('PUT', '/photos/meta', body);
+      if (res.status === 200) {
+        photo.details = res.data.details;
+        state.savedDetails.set(`${photo.category}/${photo.id}`, res.data.details);
+        $('details-dialog').close();
+        renderPhotos();
+        showMessage('Details saved. The website shows them within about 30 seconds.', true);
+      } else {
+        error.textContent = (res.data && res.data.error) || 'The details could not be saved.';
+        error.hidden = false;
+      }
+    } catch (err) {
+      if (err.message !== 'signed out') {
+        error.textContent = 'The details could not be saved. Please try again.';
+        error.hidden = false;
+      } else {
+        $('details-dialog').close();
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // Wires up the details dialog. Esc and Cancel close it without saving.
+  function setUpDetails() {
+    $('details-form').addEventListener('submit', saveDetails);
+    $('details-cancel').addEventListener('click', () => $('details-dialog').close());
+    $('details-dialog').addEventListener('close', () => {
+      if (state.editing && state.editing.opener && state.editing.opener.isConnected) state.editing.opener.focus();
+    });
   }
 
   // Draws the photos of the chosen category, newest first (FR-16).
@@ -264,18 +368,39 @@
         img.replaceWith(pending);
       }, { once: true });
 
-      const meta = document.createElement('p');
-      meta.className = 'meta';
-      meta.textContent = `${displayName(photo.category)} · ${new Date(photo.uploadedAt).toLocaleDateString()}`;
+      const d = photo.details || {};
+      if (d.name) img.alt = d.name;
+      const uploaded = new Date(photo.uploadedAt).toLocaleDateString();
+      const label = d.name || `${displayName(photo.category)} photo uploaded ${uploaded}`;
 
+      const info = document.createElement('div');
+      info.className = 'meta';
+      const title = document.createElement('p');
+      title.className = d.name ? 'photo-name' : 'photo-name empty';
+      title.textContent = d.name || 'No name yet';
+      const price = document.createElement('p');
+      price.textContent = priceText(d);
+      const where = document.createElement('p');
+      where.textContent = `${displayName(photo.category)} · ${uploaded}`;
+      info.append(title, ...(price.textContent ? [price] : []), where);
+
+      const actions = document.createElement('div');
+      actions.className = 'photo-actions';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'button secondary';
+      edit.textContent = 'Edit details';
+      edit.setAttribute('aria-label', `Edit details of ${label}`);
+      edit.addEventListener('click', () => openDetails(photo, edit));
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'button danger';
       del.textContent = 'Delete';
-      del.setAttribute('aria-label', `Delete ${displayName(photo.category)} photo uploaded ${meta.textContent.split(' · ')[1]}`);
+      del.setAttribute('aria-label', `Delete ${label}`);
       del.addEventListener('click', () => deletePhoto(photo, del));
+      actions.append(edit, del);
 
-      item.append(img, meta, del);
+      item.append(img, info, actions);
       list.append(item);
     }
   }
@@ -495,6 +620,7 @@
     state.pool = new Cognito.CognitoUserPool({ UserPoolId: cfg.userPoolId, ClientId: cfg.clientId });
     setUpSignIn();
     setUpUpload();
+    setUpDetails();
     window.addEventListener('hashchange', () => { if (!$('console-view').hidden) showTab(); });
     const session = await getSession();
     if (session) await enterConsole(session);

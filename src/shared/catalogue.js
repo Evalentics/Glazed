@@ -4,10 +4,11 @@
 const keys = require('./keys');
 const config = require('./config');
 
-// Works out which photos still need images and which generated images are left over.
-// Inputs: originals [{ category, id, key }], and the existing thumb and display keys (arrays of strings).
-// Returns { toProcess: originals missing a thumb or display image, orphans: generated keys with no original }.
-function planSync(originals, thumbKeys, displayKeys) {
+// Works out which photos still need images, and which generated files are left over.
+// Inputs: originals [{ category, id, key }], and the existing thumb, display and details keys (arrays).
+// Returns { toProcess: originals missing a thumb or display image, orphans: generated or details
+// files whose original is gone }.
+function planSync(originals, thumbKeys, displayKeys, metaKeys = []) {
   const thumbSet = new Set(thumbKeys);
   const displaySet = new Set(displayKeys);
   const toProcess = originals.filter(
@@ -19,13 +20,16 @@ function planSync(originals, thumbKeys, displayKeys) {
   const orphans = [
     ...thumbKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.thumbs))),
     ...displayKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.display))),
+    ...metaKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.meta, 'json'))),
   ];
   return { toProcess, orphans };
 }
 
-// Builds the catalogue object. Inputs: photos [{ category, id, uploadedAt }] that already have both images,
-// and the generation time. Returns the catalogue. Categories and photos are sorted so the same input always
-// gives the same output (FR-23), and categories without photos do not appear (FR-6, FR-18).
+// Builds the catalogue object. Inputs: photos [{ category, id, uploadedAt, details? }] that already have
+// both images, and the generation time. details holds the optional name, description, price and
+// priceNote (FR-34); only filled fields are written. Returns the catalogue. Categories and photos are
+// sorted so the same input always gives the same output (FR-23), and categories without photos do not
+// appear (FR-6, FR-18).
 function buildCatalogue(photos, generatedAt) {
   const byCategory = new Map();
   for (const p of photos) {
@@ -40,12 +44,19 @@ function buildCatalogue(photos, generatedAt) {
     return {
       name,
       count: list.length,
-      photos: list.map((p) => ({
-        id: p.id,
-        thumb: keys.thumbKey(name, p.id),
-        display: keys.displayKey(name, p.id),
-        uploadedAt: p.uploadedAt,
-      })),
+      photos: list.map((p) => {
+        const entry = {
+          id: p.id,
+          thumb: keys.thumbKey(name, p.id),
+          display: keys.displayKey(name, p.id),
+          uploadedAt: p.uploadedAt,
+        };
+        // Fixed field order, so the same details always give the same file.
+        for (const field of ['name', 'description', 'price', 'priceNote']) {
+          if (p.details && p.details[field] !== undefined) entry[field] = p.details[field];
+        }
+        return entry;
+      }),
     };
   });
 

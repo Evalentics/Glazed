@@ -96,6 +96,21 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
                 Rules:
                   - Name: prefix
                     Value: originals/
+          # A photo's name, description or price changed, so the catalogue must be rebuilt too (FR-34).
+          - Event: 's3:ObjectCreated:*'
+            Queue: !GetAtt CatalogueQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: meta/
+          - Event: 's3:ObjectRemoved:*'
+            Queue: !GetAtt CatalogueQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: meta/
       # The browser uploads straight to S3 with a presigned POST, so S3 must accept POST from the
       # site's own addresses only (NFR-3). The signed policy still decides what may be uploaded.
       CorsConfiguration:
@@ -495,7 +510,17 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
                 - !Sub '${SiteBucket.Arn}/originals/*'
                 - !Sub '${SiteBucket.Arn}/display/*'
                 - !Sub '${SiteBucket.Arn}/thumbs/*'
+            # Writes and removes a photo's name, description and price (FR-34).
+            - Effect: Allow
+              Action: [s3:PutObject, s3:DeleteObject]
+              Resource: !Sub '${SiteBucket.Arn}/meta/*'
       Events:
+        SetDetails:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: PUT
+            Path: /photos/meta
         List:
           Type: HttpApi
           Properties:
@@ -509,7 +534,7 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             Method: DELETE
             Path: /photos
 
-  # Rebuilds thumbnails and catalogue.json. The SQS trigger is added in M2.
+  # Rebuilds thumbnails and catalogue.json, triggered through SQS by changes under originals/ and meta/.
   BuildCatalogueFunction:
     Type: AWS::Serverless::Function
     DependsOn: BuildCatalogueLogGroup
@@ -537,6 +562,10 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
               Resource:
                 - !Sub '${SiteBucket.Arn}/display/*'
                 - !Sub '${SiteBucket.Arn}/thumbs/*'
+            # Reads photo details into the catalogue, and removes details whose photo is gone.
+            - Effect: Allow
+              Action: [s3:GetObject, s3:DeleteObject]
+              Resource: !Sub '${SiteBucket.Arn}/meta/*'
             - Effect: Allow
               Action: s3:PutObject
               Resource: !Sub '${SiteBucket.Arn}/site/catalogue.json'

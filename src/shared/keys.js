@@ -20,9 +20,10 @@ function parseOriginalKey(key) {
 
 // Reads a generated image key (thumb or display). Input: key and the prefix it must start with.
 // Returns { category, id } or null when the key does not match the layout.
-function parseDerivedKey(key, prefix) {
+// The optional third input is the file extension, "webp" for images and "json" for details files.
+function parseDerivedKey(key, prefix, ext = 'webp') {
   if (typeof key !== 'string' || !key.startsWith(prefix)) return null;
-  const match = /^([^/]+)\/([^/.]+)\.webp$/.exec(key.slice(prefix.length));
+  const match = new RegExp(`^([^/]+)\\/([^/.]+)\\.${ext}$`).exec(key.slice(prefix.length));
   if (!match) return null;
   const [, category, id] = match;
   if (!config.categoryPattern.test(category) || !config.idPattern.test(id)) return null;
@@ -44,4 +45,9 @@ function originalKey(category, id, ext) {
   return `${config.prefixes.originals}${category}/${id}.${ext}`;
 }
 
-module.exports = { parseOriginalKey, parseDerivedKey, thumbKey, displayKey, originalKey };
+// Builds the key of a photo's details file. Input: category and id. Returns the S3 key.
+function metaKey(category, id) {
+  return `${config.prefixes.meta}${category}/${id}.json`;
+}
+
+module.exports = { parseOriginalKey, parseDerivedKey, thumbKey, displayKey, originalKey, metaKey };

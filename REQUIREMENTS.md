@@ -21,7 +21,6 @@ The same product is sold to multiple customers. Each customer gets its own deplo
 - Customer accounts, comments, likes.
 - Route 53 hosting. A custom domain is optional per customer: the ACM certificate is requested by hand, DNS is managed outside AWS, and the template takes `DomainName` and `CertificateArn` parameters (Raasa Bake uses `raasabake.com`).
 - Photo editing, watermarking, multi-language.
-- Prices and descriptions (see 10. Future).
 
 ## 3. Users
 
@@ -95,6 +94,11 @@ Initial users:
 - FR-32: Branding applies to both the public site and the admin console header.
 - FR-33: Defaults ship with the product, so a new customer deployment works before any customization.
 
+### 5.6 Cake details (admins)
+- FR-34: An admin can give each photo an optional cake name (up to 60 characters), description (up to 300, line breaks kept), price in whole Indian rupees (1 to 10,00,000) and short price note (up to 20, for example "per kg" or "onwards"; only with a price). Clearing every field removes the details. Details are edited from the photo list and validated on the server.
+- FR-35: The public category grid shows the name and price under each thumbnail, and the lightbox shows name, price and description. Prices use Indian grouping, for example "₹1,25,000". Photos without details look as before.
+- FR-36: A photo's name is used as its alt text when it has one. Deleting a photo deletes its details. Changed details appear on the public site within about 30 seconds, through the same catalogue rebuild as uploads.
+
 ## 6. Non-Functional Requirements
 
 - NFR-1 Performance: The home page loads in under 2 seconds on a 4G connection. Thumbnails are at most 60 KB each on average.
@@ -123,21 +127,22 @@ Initial users:
 ## 7. Architecture
 
 ```
-Visitor â”€â”€â–º CloudFront â”€â”€â–º S3 (private bucket)
-                              â”œâ”€ site/            static HTML, CSS, JS, catalogue.json
-                              â”œâ”€ originals/<category>/<id>.<ext>
-                              â”œâ”€ display/<category>/<id>.webp
-                              â””â”€ thumbs/<category>/<id>.webp
+Visitor ──► CloudFront ──► S3 (private bucket)
+                              ├─ site/            static HTML, CSS, JS, catalogue.json
+                              ├─ originals/<category>/<id>.<ext>
+                              ├─ display/<category>/<id>.webp
+                              ├─ thumbs/<category>/<id>.webp
+                              └─ meta/<category>/<id>.json   name, description, price (not public)
 
-Admin â”€â”€â–º Cognito (login) â”€â”€â–º JWT
-Admin â”€â”€â–º API Gateway (HTTP API, JWT authorizer)
-            â”œâ”€ POST   /upload-url   -> Lambda: presign
-            â”œâ”€ GET    /photos       -> Lambda: list
-            â””â”€ DELETE /photos       -> Lambda: delete
-Admin â”€â”€â–º S3 (presigned POST)  â”€â”€â–º S3 event â”€â”€â–º Lambda: build-catalogue
-                                                 â”œâ”€ create thumbs and display images (sharp)
-                                                 â”œâ”€ write catalogue.json
-                                                 â””â”€ invalidate CloudFront
+Admin ──► Cognito (login) ──► JWT
+Admin ──► API Gateway (HTTP API, JWT authorizer)
+            ├─ POST   /upload-url   -> Lambda: presign
+            ├─ GET    /photos       -> Lambda: list
+            └─ DELETE /photos       -> Lambda: delete
+Admin ──► S3 (presigned POST)  ──► S3 event ──► Lambda: build-catalogue
+                                                 ├─ create thumbs and display images (sharp)
+                                                 ├─ write catalogue.json
+                                                 └─ invalidate CloudFront
 ```
 
 ### Key decisions
@@ -164,12 +169,18 @@ Admin â”€â”€â–º S3 (presigned POST)  â”€â”€â–º S3 ev
       "count": 2,
       "photos": [
         { "id": "a1b2c3", "thumb": "thumbs/wedding/a1b2c3.webp",
-          "display": "display/wedding/a1b2c3.webp", "uploadedAt": "..." }
+          "display": "display/wedding/a1b2c3.webp", "uploadedAt": "...",
+          "name": "Chocolate truffle cake", "description": "Serves 8 to 10.",
+          "price": 1250, "priceNote": "per kg" },
+        { "id": "d4e5f6", "thumb": "thumbs/wedding/d4e5f6.webp",
+          "display": "display/wedding/d4e5f6.webp", "uploadedAt": "..." }
       ]
     }
   ]
 }
 ```
+`name`, `description`, `price` and `priceNote` appear only when set (FR-34). They come from `meta/<category>/<id>.json`, one file per photo, so two admins editing different photos never overwrite each other.
+
 S3 is the source of truth. There is no database. `catalogue.json` is rebuilt from the bucket listing.
 
 ### API contract
@@ -180,6 +191,7 @@ All admin routes need `Authorization: Bearer <id token>`.
 | `POST /upload-url` | `{ category, contentType, fileSize }` | `{ url, fields, key }` (presigned POST) |
 | `GET /photos?category=x` | none | `{ photos: [{ id, category, thumbUrl, uploadedAt }] }` |
 | `DELETE /photos` | `{ category, id }` | `204` |
+| `PUT /photos/meta` | `{ category, id, name, description, price, priceNote }` | `{ details }` with the saved, cleaned fields |
 
 Super admin only:
 
@@ -212,26 +224,26 @@ Errors use `{ "error": "<message>" }` with 400 (validation), 401, 403, 500.
 
 ```
 glazed/
-â”œâ”€ REQUIREMENTS.md
-â”œâ”€ TASKS.md                       # task tracker per milestone
-â”œâ”€ docs/                          # ARCHITECTURE, API, ADD-A-CUSTOMER, EXTENDING
-â”œâ”€ README.md
-â”œâ”€ template.yaml                  # SAM template
-â”œâ”€ package.json
-â”œâ”€ src/
-â”‚  â”œâ”€ functions/
-â”‚  â”‚  â”œâ”€ presign/
-â”‚  â”‚  â”œâ”€ photos/                  # list and delete
-â”‚  â”‚  â””â”€ build-catalogue/
-â”‚  â””â”€ shared/                     # validation, S3 key helpers
-â”œâ”€ site/
-â”‚  â”œâ”€ index.html, styles.css, app.js
-â”‚  â”œâ”€ config.js                   # generated at deploy (API URL, Cognito IDs)
-â”‚  â””â”€ admin/ index.html, admin.js
-â”œâ”€ scripts/
-â”‚  â”œâ”€ deploy.ps1                  # sam build/deploy, sync site, write config.js
-â”‚  â””â”€ create-admin.ps1
-â””â”€ tests/
+├─ REQUIREMENTS.md
+├─ TASKS.md                       # task tracker per milestone
+├─ docs/                          # ARCHITECTURE, API, ADD-A-CUSTOMER, EXTENDING
+├─ README.md
+├─ template.yaml                  # SAM template
+├─ package.json
+├─ src/
+│  ├─ functions/
+│  │  ├─ presign/
+│  │  ├─ photos/                  # list and delete
+│  │  └─ build-catalogue/
+│  └─ shared/                     # validation, S3 key helpers
+├─ site/
+│  ├─ index.html, styles.css, app.js
+│  ├─ config.js                   # generated at deploy (API URL, Cognito IDs)
+│  └─ admin/ index.html, admin.js
+├─ scripts/
+│  ├─ deploy.ps1                  # sam build/deploy, sync site, write config.js
+│  └─ create-admin.ps1
+└─ tests/
 ```
 
 ## 9. Delivery Plan and Acceptance Criteria
@@ -245,6 +257,7 @@ glazed/
 | M5 Admin UI | Login, upload, list, delete | FR-7 to FR-19, FR-24 verified end to end |
 | M5b Branding and users | `branding` and `users` Lambdas, super admin UI, themed public site | FR-25 to FR-33 verified. Admin gets 403 on branding and user APIs |
 | M6 Hardening and docs | Security headers, README, deploy script | NFR-3 checklist passes. A new developer can deploy from the README |
+| M7 Cake details | Name, description and price per photo: API, catalogue, admin form, public grid and lightbox | FR-34 to FR-36 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.
@@ -253,7 +266,6 @@ glazed/
 - README documents prerequisites, deployment, creating an admin and removing the stack.
 
 ## 10. Future (not in v1)
-- Cake name, description and price per photo (`metadata.json` or DynamoDB).
 - Custom domain with ACM and Route 53.
 - Photo reordering and cover selection.
 - Bulk category rename.

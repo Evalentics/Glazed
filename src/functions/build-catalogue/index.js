@@ -1,5 +1,6 @@
-// Rebuilds the photo catalogue. Triggered through SQS whenever a file is added to or removed from originals/.
-// It makes missing thumbnails and display images, removes ones whose original is gone, and rewrites catalogue.json.
+// Rebuilds the photo catalogue. Triggered through SQS whenever a file is added to or removed from originals/
+// or meta/. It makes missing thumbnails and display images, removes generated and details files whose
+// original is gone, and rewrites catalogue.json with each photo's name, description and price.
 // It always looks at the whole bucket instead of the event contents, so running it twice gives the same result (FR-23).
 
 const sharp = require('sharp');
@@ -15,6 +16,7 @@ const { CloudFrontClient, CreateInvalidationCommand } = require('@aws-sdk/client
 const config = require('../../shared/config');
 const keys = require('../../shared/keys');
 const { planSync, buildCatalogue, sameContent } = require('../../shared/catalogue');
+const { normalize: normalizeDetails } = require('../../shared/details');
 
 const s3 = new S3Client({});
 const cloudfront = new CloudFrontClient({});
@@ -23,6 +25,8 @@ const distributionId = process.env.DISTRIBUTION_ID;
 
 // How many photos are resized at the same time. Kept low to stay within Lambda memory.
 const PARALLEL_PHOTOS = 3;
+// How many details files are read at the same time. They are tiny, so more can run at once.
+const PARALLEL_DETAILS = 25;
 // Generated images never change for a given id, so browsers may cache them for a year.
 const IMAGE_CACHE = 'public, max-age=31536000, immutable';
 
@@ -84,6 +88,23 @@ async function deleteKeys(list) {
   }
 }
 
+// Reads one photo's details file and checks it again, so a bad file can never break the catalogue.
+// Input: S3 key. Returns the details object, or undefined when it cannot be read or is not valid.
+async function readDetails(key) {
+  try {
+    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const { details, errors } = normalizeDetails(JSON.parse(await res.Body.transformToString()));
+    if (errors.length > 0) {
+      console.warn(`Ignoring invalid details in ${key}: ${errors.join('. ')}`);
+      return undefined;
+    }
+    return details;
+  } catch (err) {
+    console.error(`Failed to read details ${key}: ${err.message}`);
+    return undefined;
+  }
+}
+
 // Reads the current catalogue.json. Returns the parsed object, or null when it does not exist yet.
 async function readCatalogue() {
   try {
@@ -97,10 +118,11 @@ async function readCatalogue() {
 
 // Main entry point. Input: SQS event (ignored, see the file comment). Returns a short summary.
 exports.handler = async () => {
-  const [originalObjects, thumbObjects, displayObjects] = await Promise.all([
+  const [originalObjects, thumbObjects, displayObjects, metaObjects] = await Promise.all([
     listAll(config.prefixes.originals),
     listAll(config.prefixes.thumbs),
     listAll(config.prefixes.display),
+    listAll(config.prefixes.meta),
   ]);
 
   // Keep only valid photo keys. Anything else under originals/ is logged and ignored.
@@ -116,7 +138,8 @@ exports.handler = async () => {
   const plan = planSync(
     originals,
     thumbObjects.map((o) => o.key),
-    displayObjects.map((o) => o.key)
+    displayObjects.map((o) => o.key),
+    metaObjects.map((o) => o.key)
   );
 
   // Resize new photos in small groups. A broken image is skipped so it cannot block the rest.
@@ -131,8 +154,15 @@ exports.handler = async () => {
 
   await deleteKeys(plan.orphans);
 
-  // Only photos with both images go into the catalogue.
+  // Only photos with both images go into the catalogue, with their details when they have any.
+  const metaSet = new Set(metaObjects.map((o) => o.key));
   const ready = originals.filter((o) => !failed.has(o.key));
+  for (let i = 0; i < ready.length; i += PARALLEL_DETAILS) {
+    await Promise.all(ready.slice(i, i + PARALLEL_DETAILS).map(async (photo) => {
+      const key = keys.metaKey(photo.category, photo.id);
+      if (metaSet.has(key)) photo.details = await readDetails(key);
+    }));
+  }
   const catalogue = buildCatalogue(ready, new Date().toISOString());
 
   let written = false;
