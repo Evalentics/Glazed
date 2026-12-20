@@ -41,10 +41,10 @@ module.exports = {
     branding: 'branding/',
   },
 
-  // Files at the bucket root written by the app.
+  // Files written by the app. They sit under site/ so CloudFront serves them from the site origin.
   files: {
-    catalogue: 'catalogue.json',
-    branding: 'branding.json',
+    catalogue: 'site/catalogue.json',
+    branding: 'site/branding.json',
   },
 
   // Cognito group names (FR-9).

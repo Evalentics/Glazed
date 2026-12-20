@@ -11,7 +11,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 
 ## M1 Infrastructure
 - [x] `package.json`, `.eslintrc`, `src/shared/config.js`
-- [ ] `template.yaml`: S3 bucket (private, versioned), CloudFront with OAC and security headers
+- [x] `template.yaml`: S3 bucket (private, versioned), CloudFront with OAC and security headers
 - [ ] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
 - [ ] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas
 - [ ] `sam validate` and `sam build` pass

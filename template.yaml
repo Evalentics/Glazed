@@ -1,0 +1,188 @@
+# Glazed SAM template: one stack per customer (see REQUIREMENTS.md section 7).
+# This file is built up through M1. Current content: storage and CDN.
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Glazed cake catalogue portal for one customer
+
+Parameters:
+  CustomerName:
+    Type: String
+    Description: Short lowercase name of the customer, used in resource names
+    AllowedPattern: '^[a-z0-9-]{2,30}$'
+    ConstraintDescription: 2 to 30 lowercase letters, digits or hyphens
+
+Resources:
+  # Private bucket for site files, originals, thumbnails and branding.
+  # Only CloudFront can read it (see SiteBucketPolicy).
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    # Keep photos if the stack is deleted by mistake. Remove the bucket by hand when decommissioning.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'glazed-${CustomerName}-${AWS::AccountId}'
+      # Versioning lets us undo accidental deletes of photos or branding (NFR-14).
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      # Old versions of deleted or replaced files are removed after 30 days to keep storage cost low.
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      # The browser uploads straight to S3 with presigned POST, so the bucket needs CORS.
+      # The CloudFront domain is not known here without a circular reference, so the
+      # origin is set by scripts/deploy.ps1 after the first deploy (see M2 and M6).
+      # Until then uploads are not possible, which is fine for M1.
+
+  # Lets CloudFront sign its requests to S3, so the bucket can stay private.
+  SiteOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'glazed-${CustomerName}-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Security headers added to every response (NFR-3). The CSP is tightened in M6.
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub 'glazed-${CustomerName}-security-headers'
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://*.amazonaws.com https://*.amazoncognito.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+            Override: true
+
+  # Turns a request for a folder (for example /admin/) into /admin/index.html,
+  # because S3 does not do this by itself and the default root object only covers "/".
+  DirectoryIndexFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub 'glazed-${CustomerName}-directory-index'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Append index.html to folder requests
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (request.uri.endsWith('/')) {
+            request.uri += 'index.html';
+          }
+          return request;
+        }
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub 'Glazed ${CustomerName}'
+        HttpVersion: http2and3
+        # PriceClass_100 (US, Canada, Europe) is the cheapest. Raise it if most visitors are in Asia.
+        PriceClass: PriceClass_100
+        Origins:
+          # Static site files live under site/ in the bucket.
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginPath: /site
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !GetAtt SiteOAC.Id
+          # Photos and branding assets sit at the bucket root, so they need an origin without a path.
+          - Id: media
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !GetAtt SiteOAC.Id
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods: [GET, HEAD]
+          # Managed policy CachingOptimized
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt DirectoryIndexFunction.FunctionARN
+        CacheBehaviors:
+          - PathPattern: 'thumbs/*'
+            TargetOriginId: media
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+          - PathPattern: 'display/*'
+            TargetOriginId: media
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+          - PathPattern: 'branding/*'
+            TargetOriginId: media
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+
+  # Allows only this CloudFront distribution to read the bucket. The three public prefixes
+  # are listed on purpose: originals/ stays unreadable from the web.
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource:
+              - !Sub '${SiteBucket.Arn}/site/*'
+              - !Sub '${SiteBucket.Arn}/thumbs/*'
+              - !Sub '${SiteBucket.Arn}/display/*'
+              - !Sub '${SiteBucket.Arn}/branding/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+
+Outputs:
+  BucketName:
+    Value: !Ref SiteBucket
+  SiteUrl:
+    Value: !Sub 'https://${SiteDistribution.DomainName}'
+  DistributionId:
+    Value: !Ref SiteDistribution
