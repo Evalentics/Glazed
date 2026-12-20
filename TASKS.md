@@ -15,7 +15,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
 - [x] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas
 - [x] `sam validate` and `sam build` pass
-- [~] Custom domain aasabake.com: ACM certificate requested, waiting for DNS validation records
+- [~] Custom domain 
+aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [x] Deploy stack `glazed-raasa-bake` and check the site loads over HTTPS
 - [x] `README.md` first version, `docs/ARCHITECTURE.md`
 
@@ -42,7 +43,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [ ] Upload with progress and errors
 - [ ] Photo list and delete with confirmation
 
-## M5b Branding and users
+- [ ] Default `branding.json`. Move the Raasa Bake look into it: colours from `site/styles.css` (brown `#462718`, gold `#c49a52`, cream `#faf4ec`, text `#341e13`), tagline "Cakes • Pastries • Desserts", and the logo and favicon already in the bucket under `branding/`. Then put neutral product defaults back in `styles.css`
 - [ ] Default `branding.json`
 - [ ] `branding` Lambda (get, save, asset upload URL)
 - [ ] Branding editor with live preview and contrast check

@@ -1,12 +1,14 @@
 /* Styles for the public catalogue. Colours and fonts are CSS variables so branding.json can
    override them later without changing this file (FR-26, built in M5b). */
 
+/* Raasa Bake palette, measured from the client logo. Brown on cream is about 12:1.
+   Gold on cream is only about 2.4:1, so gold is used for lines and decoration, never for text. */
 :root {
-  --color-primary: #c2185b;
-  --color-secondary: #f8bbd0;
-  --color-background: #ffffff;
-  --color-text: #222222;
-  --color-muted: #666666;
+  --color-primary: #462718;    /* chocolate brown: links, buttons, headings */
+  --color-secondary: #c49a52;  /* gold: dividers, borders, accents */
+  --color-background: #faf4ec; /* cream, same as the logo background */
+  --color-text: #341e13;       /* darkest brown */
+  --color-muted: #6b5545;      /* soft brown for counts and notes, about 6:1 on cream */
   --font-heading: Georgia, 'Times New Roman', serif;
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius: 10px;
@@ -33,23 +35,26 @@ a { color: var(--color-primary); }
 
 .muted { color: var(--color-muted); margin: 0; }
 
-/* Header and footer */
+/* Header and footer. The logo has a cream background, so the header uses the same cream. */
 .site-header {
-  background: var(--color-secondary);
-  padding: 1.25rem 1rem;
+  background: var(--color-background);
+  border-bottom: 2px solid var(--color-secondary);
+  padding: 1rem 1rem 0.75rem;
   text-align: center;
 }
-.brand {
-  font-family: var(--font-heading);
-  font-size: 1.8rem;
-  font-weight: bold;
+.brand { display: inline-block; }
+.brand img { display: block; width: 240px; max-width: 70vw; height: auto; }
+/* Spaced capitals, like the tagline in the logo. */
+.tagline {
+  margin: 0.5rem 0 0;
   color: var(--color-primary);
-  text-decoration: none;
+  font-size: 0.85rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
 }
-.tagline { margin: 0.25rem 0 0; }
 
 .site-footer {
-  border-top: 1px solid var(--color-secondary);
+  border-top: 2px solid var(--color-secondary);
   color: var(--color-muted);
   padding: 1rem;
   text-align: center;
@@ -76,11 +81,14 @@ a { color: var(--color-primary); }
   text-decoration: none;
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  background: #fff;
+  border: 1px solid color-mix(in srgb, var(--color-secondary) 35%, transparent);
+  box-shadow: 0 1px 4px rgba(52, 30, 19, 0.12);
   transition: transform 0.15s ease;
 }
-.card:hover { transform: translateY(-2px); }
-.card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--color-secondary); }
+.card:hover { transform: translateY(-2px); border-color: var(--color-secondary); }
+/* A light gold tint shows while a photo is still loading. */
+.card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: color-mix(in srgb, var(--color-secondary) 20%, #fff); }
 .card h2 { font-size: 1.2rem; margin: 0.75rem 0.75rem 0; }
 .card p { margin: 0 0.75rem 0.75rem; }
 
@@ -94,7 +102,7 @@ a { color: var(--color-primary); }
   border-radius: var(--radius);
   overflow: hidden;
   cursor: zoom-in;
-  background: var(--color-secondary);
+  background: color-mix(in srgb, var(--color-secondary) 20%, #fff);
 }
 .thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 
