@@ -17,7 +17,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `sam validate` and `sam build` pass
 - [~] Custom domain aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [x] Deploy stack `glazed-raasa-bake` and check the site loads over HTTPS
-- [ ] `README.md` first version, `docs/ARCHITECTURE.md`
+- [x] `README.md` first version, `docs/ARCHITECTURE.md`
 
 ## M2 Catalogue builder
 - [ ] Shared helpers: S3 key parsing, validation
