@@ -6,6 +6,8 @@ Status: Draft v0.1
 
 A lightweight web application that shows cake photos grouped by category. Photos are stored in Amazon S3. Visitors browse a static catalogue. Admin users sign in to upload, organise and delete photos through an admin console.
 
+The same product is sold to multiple customers. Each customer gets its own deployment (its own stack, bucket, user pool and URL). The super admin customizes the look of each customer's portal (logo, colours, texts) without code changes.
+
 ## 2. Scope
 
 ### In scope
@@ -26,7 +28,12 @@ A lightweight web application that shows cake photos grouped by category. Photos
 | Role | Description | Access |
 |---|---|---|
 | Visitor | Anonymous public user | View catalogue only |
-| Admin | Shop owner or staff, created manually | Visitor access plus admin console |
+| Admin | Customer shop owner or staff, created manually | Visitor access plus photo management in the admin console |
+| Super admin | Product owner (Evalentics) | Everything an admin can do, plus branding and portal settings, and managing admin users |
+
+Initial users:
+- Super admin: `admin@evalentics.com`
+- Customer admin (first customer): `sales@evalentics.com`
 
 ## 4. Assumptions
 
@@ -49,7 +56,7 @@ A lightweight web application that shows cake photos grouped by category. Photos
 ### 5.2 Admin authentication
 - FR-7: The admin console is at `/admin/` and requires sign-in with email and password through Amazon Cognito.
 - FR-8: Self-signup is disabled. Admins are created by the owner through the Cognito console or a documented CLI command.
-- FR-9: Only users in the Cognito group `admins` can call admin APIs. All other requests return 403.
+- FR-9: Only users in the Cognito groups `admins` or `superadmins` can call photo APIs. Only `superadmins` can call branding and user-management APIs. Other requests return 403. Super admins are implicitly allowed everything an admin can do.
 - FR-10: First sign-in with a temporary password forces a password change.
 - FR-11: Sessions use Cognito tokens. The admin UI signs out when the refresh token expires.
 
@@ -60,7 +67,7 @@ A lightweight web application that shows cake photos grouped by category. Photos
 - FR-15: Uploads go directly from the browser to S3 using presigned URLs. Files do not pass through Lambda.
 - FR-16: The admin console lists photos per category with thumbnails.
 - FR-17: An admin can delete a photo after a confirmation prompt. Deleting removes the original and its thumbnail.
-- FR-18: An admin can delete an empty category (it disappears once it has no photos, so no separate action is required in v1).
+- FR-18: Categories cannot be deleted directly. A category disappears automatically once its last photo is deleted. There is no "delete category" action.
 - FR-19: Uploaded file names are replaced with a generated unique ID, keeping the extension, to avoid collisions and unsafe names.
 
 ### 5.4 Catalogue regeneration
@@ -69,6 +76,24 @@ A lightweight web application that shows cake photos grouped by category. Photos
 - FR-22: After `catalogue.json` is written, the CloudFront cache entry for it is invalidated.
 - FR-23: Regeneration is idempotent. Running it twice gives the same result. Concurrent runs must not corrupt `catalogue.json` (reserved concurrency of 1 on the function).
 - FR-24: The admin console shows the new photo within 30 seconds of upload (polling the catalogue until the new photo appears).
+
+### 5.5 Branding and portal customization (super admin only)
+- FR-25: The super admin console section `/admin/#branding` lets the super admin edit these settings per deployment:
+  - business name and tagline
+  - logo image (PNG, JPEG, WebP or SVG, max 1 MB) and favicon
+  - primary, secondary, background and text colours (hex values)
+  - heading and body font, chosen from a fixed list of web-safe or self-hosted fonts
+  - hero or banner text and optional hero image
+  - contact details (phone, email, WhatsApp number, address) shown in the footer
+  - footer text
+- FR-26: Settings are stored in `branding.json` in S3 (logo and images under `branding/`). The public site reads `branding.json` at load and applies colours through CSS variables, so no rebuild or redeploy is needed.
+- FR-27: The editor shows a live preview before saving. Saving validates every value (hex format, length limits, allowed file types). Invalid input is rejected with a message.
+- FR-28: Saving invalidates the CloudFront cache for `branding.json`, so changes are visible within about a minute.
+- FR-29: A "reset to defaults" action restores the default theme.
+- FR-30: Colour contrast between text and background is checked on save. A warning is shown if the ratio is below 4.5:1, and the super admin can still save.
+- FR-31: The super admin can create, disable and delete admin users (Cognito) from the console. Super admin accounts can only be created through the Cognito console or CLI.
+- FR-32: Branding applies to both the public site and the admin console header.
+- FR-33: Defaults ship with the product, so a new customer deployment works before any customization.
 
 ## 6. Non-Functional Requirements
 
@@ -113,7 +138,9 @@ Admin ──► S3 (presigned POST)  ──► S3 event ──► Lambda: build-
 |---|---|---|
 | Hosting | S3 + CloudFront | Cheap, static, no servers |
 | Backend | HTTP API + Lambda | Pay per use, small surface |
-| Auth | Cognito User Pool | Managed, no custom password handling |
+| Auth | Cognito User Pool, groups `admins` and `superadmins` | Managed, no custom password handling |
+| Multi-customer | One stack per customer, parameterised by `CustomerName` | Data isolation, simple code, per-customer cost and removal. No tenant logic in the app |
+| Branding | `branding.json` read by the static site, CSS variables | Change look without redeploy |
 | Upload | Presigned POST | Bypasses Lambda size limit, enforces size and type |
 | Catalogue | Pre-built `catalogue.json` | Fast browsing, no read API |
 | IaC | AWS SAM | Simple Lambda packaging and local build |
@@ -146,6 +173,31 @@ All admin routes need `Authorization: Bearer <id token>`.
 | `POST /upload-url` | `{ category, contentType, fileSize }` | `{ url, fields, key }` (presigned POST) |
 | `GET /photos?category=x` | none | `{ photos: [{ id, category, thumbUrl, uploadedAt }] }` |
 | `DELETE /photos` | `{ category, id }` | `204` |
+
+Super admin only:
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /branding` | none | current `branding.json` |
+| `PUT /branding` | branding object | `204` |
+| `POST /branding/asset-url` | `{ kind: "logo"|"favicon"|"hero", contentType, fileSize }` | presigned POST |
+| `GET /users` | none | `{ users: [{ email, group, enabled }] }` |
+| `POST /users` | `{ email }` (creates an `admins` user with a temporary password email) | `201` |
+| `PATCH /users` | `{ email, enabled }` | `204` |
+| `DELETE /users` | `{ email }` | `204` |
+
+`branding.json`:
+```json
+{
+  "businessName": "Sweet Crumbs", "tagline": "Custom cakes",
+  "logo": "branding/logo.png", "favicon": "branding/favicon.png",
+  "colors": { "primary": "#c2185b", "secondary": "#f8bbd0", "background": "#ffffff", "text": "#222222" },
+  "fonts": { "heading": "Georgia", "body": "System" },
+  "hero": { "title": "", "image": "" },
+  "contact": { "phone": "", "email": "", "whatsapp": "", "address": "" },
+  "footer": ""
+}
+```
 
 Errors use `{ "error": "<message>" }` with 400 (validation), 401, 403, 500.
 
@@ -182,6 +234,7 @@ cake-catalogue/
 | M3 Public site | Home, category grid, lightbox | FR-1 to FR-6 verified against sample data |
 | M4 Admin APIs | presign, list, delete | Non-admin gets 403. Oversized or wrong-type uploads are rejected |
 | M5 Admin UI | Login, upload, list, delete | FR-7 to FR-19, FR-24 verified end to end |
+| M5b Branding and users | `branding` and `users` Lambdas, super admin UI, themed public site | FR-25 to FR-33 verified. Admin gets 403 on branding and user APIs |
 | M6 Hardening and docs | Security headers, README, deploy script | NFR-3 checklist passes. A new developer can deploy from the README |
 
 ### Definition of done
@@ -197,8 +250,11 @@ cake-catalogue/
 - Bulk category rename.
 
 ## 11. Open Questions
-1. Should deleting a category with photos be allowed, or only per-photo deletion?
-2. Is a visual style or brand colour needed for the site?
-3. Who are the first admin users (emails)?
+1. Is one stack per customer acceptable, as assumed here? A single shared multi-tenant deployment is possible but adds tenant isolation logic and roughly doubles the effort.
+2. Which customer name should the first deployment use (stack and bucket naming)?
 
-Resolved: AWS account `897768184156`, region `us-east-1`, SSO profile `AdministratorAccess-897768184156`.
+Resolved:
+- Categories cannot be deleted. They disappear when empty (FR-18).
+- Branding is customizable per customer by the super admin (5.5).
+- First users: super admin `admin@evalentics.com`, customer admin `sales@evalentics.com`.
+-  AWS account `897768184156`, region `us-east-1`, SSO profile `AdministratorAccess-897768184156`.
