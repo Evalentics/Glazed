@@ -6,7 +6,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Write requirements (`REQUIREMENTS.md`)
 - [x] Create Git repo and connect GitHub remote
 - [x] Set AWS SSO profile, install SAM CLI
-- [ ] Push to GitHub (needs GitHub login on this machine)
+- [x] Push to GitHub
 - [ ] Rename local folder `cake-catalogue` to `glazed`
 
 ## M1 Infrastructure
