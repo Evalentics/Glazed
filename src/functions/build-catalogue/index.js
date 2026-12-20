@@ -106,6 +106,8 @@ exports.handler = async () => {
   // Keep only valid photo keys. Anything else under originals/ is logged and ignored.
   const originals = [];
   for (const o of originalObjects) {
+    // Keys ending in "/" are empty folder markers made by the S3 console, not photos.
+    if (o.key.endsWith('/')) continue;
     const parsed = keys.parseOriginalKey(o.key);
     if (parsed) originals.push({ ...parsed, key: o.key, uploadedAt: o.lastModified.toISOString() });
     else console.warn(`Ignoring unexpected object: ${o.key}`);

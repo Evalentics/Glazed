@@ -21,8 +21,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 
 ## M2 Catalogue builder
 - [x] Shared helpers: S3 key parsing, validation
-- [~] `build-catalogue` Lambda: thumbnails, display images, `catalogue.json`
-- [~] SQS queue with batching window, CloudFront invalidation
+- [x] `build-catalogue` Lambda: thumbnails, display images, `catalogue.json`
+- [x] SQS queue with batching window, CloudFront invalidation
 - [x] Unit tests for key parsing and catalogue building
 
 ## M3 Public site

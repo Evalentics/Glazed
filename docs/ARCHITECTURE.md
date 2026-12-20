@@ -23,7 +23,7 @@ Admin --> S3 (presigned POST) --> event --> SQS --> build-catalogue
                                                       invalidates CloudFront
 ```
 
-Deployed today (M1): bucket, CloudFront, Cognito, HTTP API and placeholder Lambdas. The SQS queue and the real Lambda code arrive in M2 and M4.
+Deployed today (M2): bucket, CloudFront, Cognito, HTTP API, SQS queues and the working `build-catalogue` Lambda. `presign` and `photos` are still placeholders until M4.
 
 ## S3 layout and access
 
@@ -64,7 +64,7 @@ Every Lambda has its own IAM role and a log group with 14-day retention. All of 
 | Cognito | Managed sign-in, so the app never handles passwords |
 | HTTP API | Cheaper and simpler than REST API, with a built-in JWT authorizer |
 | Lambda | Pay per use, no servers |
-| SQS (M2) | Batches upload events so a bulk upload causes one rebuild |
+| SQS | Batches upload events so a bulk upload causes one rebuild |
 | ACM | Free certificate for the custom domain |
 
 ## Custom domain
@@ -74,3 +74,13 @@ The domain is optional. When `DomainName` and `CertificateArn` are set, CloudFro
 ## Cost
 
 About 25 to 160 rupees a month per customer at the expected volume. The main costs are S3 storage, CloudWatch logs and CloudFront transfer beyond the free tier.
+
+## Catalogue rebuild
+
+1. A photo is added to or removed from `originals/<category>/<id>.<ext>`.
+2. S3 sends an event to the `catalogue` SQS queue.
+3. Lambda waits up to 30 seconds (or 100 messages), then runs `build-catalogue` once for the whole batch.
+4. The function lists `originals/`, `thumbs/` and `display/`, makes missing WebP images (400 px and 1600 px, never enlarged), deletes images whose original is gone, and writes `site/catalogue.json`.
+5. If the catalogue changed, it invalidates `/catalogue.json` in CloudFront.
+
+Keys that do not match the layout are logged and skipped. A photo that fails to resize is logged with its key and left out of the catalogue. Messages that fail 10 times go to the `catalogue-dlq` queue.

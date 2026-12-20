@@ -530,9 +530,8 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             # Wait up to 30 s or 100 messages, whichever comes first, then rebuild once (NFR-15).
             BatchSize: 100
             MaximumBatchingWindowInSeconds: 30
-            # Two is the lowest value Lambda allows. The function's own limit of 1 still applies.
-            ScalingConfig:
-              MaximumConcurrency: 2
+            # No ScalingConfig: Lambda refuses a MaximumConcurrency above the reserved concurrency (1),
+            # and the reserved concurrency already limits the queue to one run at a time.
 
 Outputs:
   CatalogueQueueUrl:
