@@ -120,7 +120,7 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
         SigningBehavior: always
         SigningProtocol: sigv4
 
-  # Security headers added to every response (NFR-3). The CSP is tightened in M6.
+  # Security headers added to every response (NFR-3). scripts/check-stack.ps1 verifies them.
   SecurityHeadersPolicy:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -139,9 +139,22 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
           ReferrerPolicy:
             ReferrerPolicy: strict-origin-when-cross-origin
             Override: true
+          # Only our own files may run or load. The browser may connect only to Cognito (sign-in),
+          # API Gateway in this region (admin API) and this customer's bucket (photo uploads).
+          # The API host is a wildcard because naming the API here would create a circular reference.
           ContentSecurityPolicy:
-            ContentSecurityPolicy: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://*.amazonaws.com https://*.amazoncognito.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+            ContentSecurityPolicy: !Sub "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://cognito-idp.${AWS::Region}.amazonaws.com https://*.execute-api.${AWS::Region}.amazonaws.com https://glazed-${CustomerName}-${AWS::AccountId}.s3.${AWS::Region}.amazonaws.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
             Override: true
+        # The site never uses these browser features, so turn them off. COOP keeps other sites'
+        # windows from getting a handle on ours.
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+              Override: true
+            - Header: Cross-Origin-Opener-Policy
+              Value: same-origin
+              Override: true
 
   # Turns a request for a folder (for example /admin/) into /admin/index.html,
   # because S3 does not do this by itself and the default root object only covers "/".

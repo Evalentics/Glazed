@@ -43,7 +43,7 @@ aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [x] Upload with progress and errors
 - [x] Photo list and delete with confirmation
 
-- [ ] Default `branding.json`. Move the Raasa Bake look into it: colours from `site/styles.css` (brown `#462718`, gold `#c49a52`, cream `#faf4ec`, text `#341e13`), tagline "Cakes â€¢ Pastries â€¢ Desserts", and the logo and favicon already in the bucket under `branding/`. Then put neutral product defaults back in `styles.css`
+- [ ] Default `branding.json`. Move the Raasa Bake look into it: colours from `site/styles.css` (brown `#462718`, gold `#c49a52`, cream `#faf4ec`, text `#341e13`), tagline "Cakes Ã¢â‚¬Â¢ Pastries Ã¢â‚¬Â¢ Desserts", and the logo and favicon already in the bucket under `branding/`. Then put neutral product defaults back in `styles.css`
 - [ ] Default `branding.json`
 - [ ] `branding` Lambda (get, save, asset upload URL)
 - [ ] Branding editor with live preview and contrast check
@@ -52,7 +52,7 @@ aasabake.com: ACM certificate requested, waiting for DNS validation records
 - [ ] `docs/EXTENDING.md`
 
 ## M6 Hardening and docs
-- [ ] Content-Security-Policy and security header check
-- [ ] `scripts/deploy.ps1` and `scripts/create-admin.ps1`
-- [ ] `docs/ADD-A-CUSTOMER.md`, final README
-- [ ] Full end-to-end check against all acceptance criteria
+- [x] Content-Security-Policy and security header check (`scripts/check-stack.ps1`)
+- [x] `scripts/deploy.ps1` and `scripts/create-admin.ps1`
+- [x] `docs/ADD-A-CUSTOMER.md`, final README
+- [~] Full end-to-end check against all acceptance criteria. M1 to M5 and M6 pass on the live stack (browser test 21/21, API test 20/20, stack check 24/24). M5b criteria wait for M5b

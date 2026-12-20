@@ -1,93 +1,98 @@
 # Glazed
 
-Glazed is a white-label cake catalogue portal. Visitors browse cake photos by category. Admins sign in to upload and delete photos. Each customer gets its own AWS stack (bucket, user pool, URL).
+Glazed is a white-label cake catalogue portal. Visitors browse cake photos by category. Shop staff sign in at `/admin/` to upload and delete photos, and the site updates itself within about 30 seconds. Each customer gets its own AWS stack: its own bucket, sign-in pool and web address.
 
-Requirements are in `REQUIREMENTS.md`. Task status is in `TASKS.md`. Design notes are in `docs/ARCHITECTURE.md`.
+First customer: Raasa Bake, live at https://raasabake.com.
 
-> Status: M1 (infrastructure) is deployed. The catalogue builder, public site and admin console are still to come. See `TASKS.md`.
+| Document | What it covers |
+|---|---|
+| `REQUIREMENTS.md` | What the product must do |
+| `TASKS.md` | Task status per milestone |
+| `docs/ARCHITECTURE.md` | How it works and why each AWS service is used |
+| `docs/API.md` | The admin API |
+| `docs/ADD-A-CUSTOMER.md` | Step list for a new customer |
 
 ## Prerequisites
 
-- AWS account access through an SSO CLI profile. This project uses `AdministratorAccess-897768184156` in `us-east-1`.
-- AWS CLI v2, AWS SAM CLI and Node.js 22.
-- For a custom domain: an ACM certificate in `us-east-1`, and access to the domain's DNS records.
+- AWS access through an SSO CLI profile. This project uses `AdministratorAccess-897768184156` in `us-east-1`. No access keys are used.
+- AWS CLI v2, AWS SAM CLI, Node.js 22 and Git.
+- Windows PowerShell 5.1 or PowerShell 7 for the scripts.
+- For a custom domain: access to the domain's DNS records.
 
-Sign in before running AWS commands:
+Sign in to AWS before running any script:
 
 ```
 aws sso login --profile AdministratorAccess-897768184156
 ```
 
-## Quick start
+## Quick start for developers
 
 ```
-npm install
+npm install          # ESLint for the repo
 npm run lint
-sam validate --lint --region us-east-1 --profile AdministratorAccess-897768184156
-sam build
+npm test             # unit tests for keys, validation, catalogue building and API helpers
 ```
 
-## Deploy a customer stack
+Lambda dependencies (`sharp`, the S3 presigned-POST helper) live in `src/package.json`. `sam build` installs them for Linux arm64, which is why `src/.npmrc` exists.
 
-Replace the values for your customer. `CustomerName` is lowercase letters, digits and hyphens.
+## Deploy
 
-```
-sam deploy --stack-name glazed-<customer> --region us-east-1 --profile AdministratorAccess-897768184156 \
-  --capabilities CAPABILITY_IAM --resolve-s3 \
-  --parameter-overrides CustomerName=<customer> CustomerAdminEmail=<owner email>
-```
+Each customer has a settings file in `customers/`, for example `customers/raasa-bake.json`:
 
-| Parameter | Required | Meaning |
-|---|---|---|
-| `CustomerName` | yes | Used in resource names, for example `raasa-bake` |
-| `CustomerAdminEmail` | yes | Shop owner, added to the `admins` group |
-| `SuperAdminEmail` | no | Product owner, added to `superadmins`. Default `admin@evalentics.com` |
-| `DomainName` | no | Custom domain such as `raasabake.com` |
-| `CertificateArn` | no | ACM certificate in `us-east-1` that covers the domain and `www` |
+| Field | Meaning |
+|---|---|
+| `customerName` | Lowercase name used in resource names. The stack is `glazed-<customerName>` |
+| `customerAdminEmail` | Shop owner, put in the `admins` group on first deploy |
+| `superAdminEmail` | Product owner, put in `superadmins` on first deploy |
+| `domainName`, `certificateArn` | Optional custom domain and its ACM certificate (us-east-1) |
+| `awsProfile`, `region` | Where to deploy |
 
-Both users get an email with a temporary password and must change it at first sign-in.
-
-Upload the site files after a deploy, then clear them from the CloudFront cache:
+Deploy the stack and the site:
 
 ```
-aws s3 sync site/ s3://glazed-<customer>-<account id>/site/ --cache-control "public, max-age=300" --profile AdministratorAccess-897768184156
-aws cloudfront create-invalidation --distribution-id <DistributionId> --paths / /index.html /app.js /styles.css --profile AdministratorAccess-897768184156
+./scripts/deploy.ps1 -Customer raasa-bake
 ```
 
-Do not add `--delete` to the sync. It would remove `catalogue.json`, which the Lambda writes and is not in the repo.
+The script builds and deploys the stack, writes `site/config.js` from the stack outputs and `src/shared/config.js`, uploads the site and clears the CloudFront cache. To upload only site changes (HTML, CSS, JavaScript), add `-SiteOnly`.
 
-## Add photos before the admin console exists
+Do not upload the site with `aws s3 sync --delete`. `catalogue.json` sits in the same folder, is written by the catalogue Lambda and is not in Git.
 
-Upload in the S3 console to `originals/<category>/<id>.<ext>`:
+Check a deployed stack (read-only):
 
-- category: 2 to 30 lowercase letters, digits or hyphens, for example `wedding`
-- id: 6 to 40 lowercase letters or digits, for example `cake0001`
-- type: `jpg`, `png` or `webp`, up to 10 MB
+```
+./scripts/check-stack.ps1 -Customer raasa-bake
+```
 
-The site updates within a minute or two. Files that break these rules are skipped.
-
-## Custom domain
-
-DNS is managed outside AWS, so the steps are manual:
-
-1. Request a certificate in `us-east-1` for the domain and `www.<domain>` with DNS validation.
-2. Add the two validation CNAME records at the DNS provider and wait until the status is `ISSUED`.
-3. Deploy with `DomainName` and `CertificateArn`.
-4. Point `www` (CNAME) and the bare domain (ALIAS or ANAME) at the `CloudFrontDomain` stack output.
+It checks public access, bucket policy, versioning, CORS, HTTPS, security headers, API authorisation, IAM roles, log retention and that no keys are in the repository.
 
 ## Create an admin
 
-Add a user to the `admins` group:
-
 ```
-aws cognito-idp admin-create-user --user-pool-id <UserPoolId> --username <email> \
-  --user-attributes Name=email,Value=<email> Name=email_verified,Value=true \
-  --profile AdministratorAccess-897768184156 --region us-east-1
-aws cognito-idp admin-add-user-to-group --user-pool-id <UserPoolId> --username <email> \
-  --group-name admins --profile AdministratorAccess-897768184156 --region us-east-1
+./scripts/create-admin.ps1 -Customer raasa-bake -Email owner@example.com
 ```
 
-`scripts/create-admin.ps1` will wrap this in M6.
+Cognito emails a temporary password, valid for 7 days. At first sign-in at `/admin/` the person chooses a new one: at least 12 characters, with an uppercase letter, a lowercase letter and a number. Add `-SuperAdmin` for a product-owner account. The script refuses to touch an account that already exists.
+
+Cognito's built-in email allows about 50 messages a day, which is enough for a few admins.
+
+## Using the admin console
+
+1. Sign in at `https://<domain>/admin/`.
+2. Choose an existing category or type a new one (lowercase letters, digits, hyphens).
+3. Drag photos onto the box or choose them. JPEG, PNG or WebP, up to 10 MB each. Each file shows its own progress and any error.
+4. The console says when the photos are live, usually within 30 seconds.
+5. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
+
+Photos can also be uploaded in the S3 console to `originals/<category>/<id>.<ext>` (id: 6 to 40 lowercase letters or digits). Files that do not follow this pattern are ignored.
+
+## Custom domain
+
+DNS is managed outside AWS, so these steps are manual. See `docs/ADD-A-CUSTOMER.md` for the commands.
+
+1. Request an ACM certificate in `us-east-1` for the domain and `www.<domain>`, with DNS validation.
+2. Add the two validation CNAME records at the DNS provider and wait for `ISSUED`.
+3. Put `domainName` and `certificateArn` in the customer file and deploy.
+4. Point `www` (CNAME) and the bare domain (ALIAS or ANAME) at the `CloudFrontDomain` stack output.
 
 ## Remove a stack
 
@@ -97,15 +102,22 @@ The bucket is kept when the stack is deleted, so photos are not lost by accident
 aws cloudformation delete-stack --stack-name glazed-<customer> --region us-east-1 --profile AdministratorAccess-897768184156
 ```
 
-Then empty and delete the bucket by hand if the customer is leaving for good. Remember that versioning is on, so old versions must be removed too.
+If the customer is leaving for good, empty and delete the bucket afterwards. Versioning is on, so delete old versions too (S3 console: Empty bucket). Remove the DNS records and the ACM certificate as well.
 
 ## Project layout
 
 ```
-template.yaml        SAM template (bucket, CloudFront, Cognito, API, Lambdas)
-src/functions/       one folder per Lambda
-src/shared/config.js limits and settings shared by all Lambdas
-site/                static public site and admin console
-docs/                architecture and other guides
-tests/               unit tests
+template.yaml           SAM template: bucket, CloudFront, Cognito, API, SQS, Lambdas
+customers/              one settings file per customer
+src/functions/          one folder per Lambda (presign, photos, build-catalogue)
+src/shared/             shared logic; config.js holds every limit and setting
+site/                   public site (index.html, app.js, styles.css)
+site/admin/             admin console; vendor/ holds the Cognito sign-in library
+scripts/                deploy.ps1, create-admin.ps1, check-stack.ps1
+docs/                   architecture, API and customer guides
+tests/                  unit tests (node --test)
 ```
+
+## Not done yet
+
+Milestone M5b (branding editor and user management for super admins) is still open, see `TASKS.md`. Until then, the Raasa Bake colours are the defaults in `site/styles.css`, the logo files sit in the bucket under `branding/`, and admins are added with `scripts/create-admin.ps1`.
