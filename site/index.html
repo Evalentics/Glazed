@@ -1,13 +1,51 @@
 <!DOCTYPE html>
-<!-- Placeholder home page so the deployed site loads. Replaced by the real catalogue in M3. -->
+<!-- Public catalogue page. app.js reads catalogue.json and fills in the views below (FR-1 to FR-6). -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cake catalogue">
   <title>Raasa Bake</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
 </head>
 <body>
-  <h1>Raasa Bake</h1>
-  <p>Our cake catalogue is coming soon.</p>
+  <header class="site-header">
+    <a class="brand" href="#">Raasa Bake</a>
+    <p class="tagline">Custom cakes</p>
+  </header>
+
+  <main class="content">
+    <!-- Home: one card per category -->
+    <section id="home-view" aria-labelledby="home-title">
+      <h1 id="home-title" tabindex="-1">Our cakes</h1>
+      <ul id="category-list" class="card-grid"></ul>
+    </section>
+
+    <!-- One category: grid of thumbnails -->
+    <section id="category-view" aria-labelledby="category-title" hidden>
+      <a class="back-link" href="#">&larr; All categories</a>
+      <h1 id="category-title" tabindex="-1"></h1>
+      <p id="category-count" class="muted"></p>
+      <ul id="photo-grid" class="photo-grid"></ul>
+    </section>
+
+    <p id="status" class="status" role="status"></p>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; Raasa Bake</p>
+  </footer>
+
+  <!-- Lightbox. A modal dialog keeps keyboard focus inside it and closes on Esc (FR-3). -->
+  <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
+    <figure class="lightbox-figure">
+      <img id="lightbox-image" alt="">
+      <figcaption id="lightbox-caption"></figcaption>
+    </figure>
+    <button id="lightbox-prev" class="lightbox-nav prev" type="button" aria-label="Previous photo">&#8249;</button>
+    <button id="lightbox-next" class="lightbox-nav next" type="button" aria-label="Next photo">&#8250;</button>
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close">&times;</button>
+  </dialog>
 </body>
 </html>

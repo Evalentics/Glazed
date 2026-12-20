@@ -26,10 +26,10 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Unit tests for key parsing and catalogue building
 
 ## M3 Public site
-- [ ] Home page with category cards
-- [ ] Category grid with lazy loading
-- [ ] Lightbox with keyboard support
-- [ ] Deep links with URL hash
+- [x] Home page with category cards
+- [x] Category grid with lazy loading
+- [x] Lightbox with keyboard support
+- [x] Deep links with URL hash
 
 ## M4 Admin APIs
 - [ ] Group check helper (`admins`, `superadmins`)
