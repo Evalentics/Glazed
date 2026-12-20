@@ -7,10 +7,10 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Create Git repo and connect GitHub remote
 - [x] Set AWS SSO profile, install SAM CLI
 - [x] Push to GitHub
-- [ ] Rename local folder `cake-catalogue` to `glazed`
+- [x] Rename local folder `cake-catalogue` to `glazed`
 
 ## M1 Infrastructure
-- [ ] `package.json`, `.eslintrc`, `src/shared/config.js`
+- [x] `package.json`, `.eslintrc`, `src/shared/config.js`
 - [ ] `template.yaml`: S3 bucket (private, versioned), CloudFront with OAC and security headers
 - [ ] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
 - [ ] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas

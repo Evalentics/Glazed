@@ -1,0 +1,17 @@
+{
+  "name": "glazed",
+  "version": "0.1.0",
+  "description": "White-label cake catalogue portal on S3, CloudFront, Cognito and Lambda",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "lint": "eslint . --ext .js",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0"
+  }
+}

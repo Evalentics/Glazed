@@ -1,0 +1,13 @@
+{
+  "root": true,
+  "extends": "eslint:recommended",
+  "parserOptions": { "ecmaVersion": 2022 },
+  "env": { "node": true, "es2022": true },
+  "overrides": [
+    {
+      "files": ["site/**/*.js"],
+      "parserOptions": { "sourceType": "script" },
+      "env": { "browser": true, "node": false }
+    }
+  ]
+}
