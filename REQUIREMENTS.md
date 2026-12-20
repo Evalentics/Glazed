@@ -249,11 +249,13 @@ cake-catalogue/
 - Photo reordering and cover selection.
 - Bulk category rename.
 
-## 11. Open Questions
-1. Is one stack per customer acceptable, as assumed here? A single shared multi-tenant deployment is possible but adds tenant isolation logic and roughly doubles the effort.
-2. Which customer name should the first deployment use (stack and bucket naming)?
+## 11. Decisions and Open Questions
+
+Open questions: none.
 
 Resolved:
+- Deployment model: one stack per customer (accepted).
+- First customer: Raasa Bake. `CustomerName` parameter value is `raasa-bake`. Stack name `cake-catalogue-raasa-bake`. Resource names derive from it, with the account ID appended where global uniqueness is needed (for example the S3 bucket `cake-catalogue-raasa-bake-897768184156`). Default business name in `branding.json` is "Raasa Bake".
 - Categories cannot be deleted. They disappear when empty (FR-18).
 - Branding is customizable per customer by the super admin (5.5).
 - First users: super admin `admin@evalentics.com`, customer admin `sales@evalentics.com`.
