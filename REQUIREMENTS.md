@@ -113,6 +113,13 @@ Initial users:
 - NFR-7 Accessibility: Alt text on images (category name plus index), keyboard navigable lightbox, adequate colour contrast.
 - NFR-8 Observability: Lambda logs go to CloudWatch with 14-day retention. Errors are logged with the object key.
 
+- NFR-9 Extensibility: Each Lambda does one job. Shared logic (validation, S3 keys, auth checks) lives in `src/shared/`. Adding a feature means adding a new function folder and a template entry, not editing existing functions. Settings such as limits, allowed file types, image sizes and the category pattern are in one config file (`src/shared/config.js`), not scattered through the code.
+- NFR-10 Simplicity: Plain JavaScript, no front-end framework, no build bundler for the site, and no database. Prefer the simplest approach that meets the requirement. No abstractions for needs that do not exist yet.
+- NFR-11 Code comments: Every file starts with a short comment saying what it is for. Every function has a one or two line comment saying what it does, its inputs and what it returns. Comments explain why, in plain language a new developer can follow. Non-obvious AWS settings in `template.yaml` carry a comment.
+- NFR-12 Documentation: Kept in the repo and updated in the same commit as the change (see section 12).
+- NFR-13 Task tracking: `TASKS.md` lists every task per milestone with a status. It is updated as work progresses, and each milestone ends with a commit that ticks off its tasks.
+- NFR-14 Data safety: S3 versioning is on for the bucket, so accidental deletes of photos or branding can be undone.
+- NFR-15 Batching: Many uploads in a short time must not cause one catalogue rebuild per photo. The rebuild Lambda is triggered through an SQS queue with a 30-second batching window, so a bulk upload leads to one or a few rebuilds.
 ## 7. Architecture
 
 ```
@@ -260,3 +267,19 @@ Resolved:
 - Branding is customizable per customer by the super admin (5.5).
 - First users: super admin `admin@evalentics.com`, customer admin `sales@evalentics.com`.
 - AWS account `897768184156`, region `us-east-1`, SSO profile `AdministratorAccess-897768184156`.
+
+## 12. Documentation and Task Tracking
+
+| File | Content |
+|---|---|
+| `README.md` | What Glazed is, prerequisites, quick start, deploy, create an admin, remove a stack |
+| `docs/ARCHITECTURE.md` | Diagram, S3 layout, data flow, why each AWS service is used |
+| `docs/API.md` | Every endpoint with request, response and error examples |
+| `docs/ADD-A-CUSTOMER.md` | Step list to deploy Glazed for a new customer |
+| `docs/EXTENDING.md` | How to add an endpoint, a branding setting or a setting in `config.js` |
+| `TASKS.md` | Task checklist per milestone with status: `[ ]` to do, `[~]` in progress, `[x]` done |
+
+Rules:
+- A change that alters behaviour updates the matching doc in the same commit.
+- Commit messages are short and say what changed, for example `feat(photos): add delete endpoint`.
+- Each milestone is done only when its tasks in `TASKS.md` are ticked and its acceptance criteria in section 9 pass.

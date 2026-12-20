@@ -1,0 +1,56 @@
+# Glazed: Task Tracker
+
+Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same commit as the work.
+
+## M0 Planning
+- [x] Write requirements (`REQUIREMENTS.md`)
+- [x] Create Git repo and connect GitHub remote
+- [x] Set AWS SSO profile, install SAM CLI
+- [ ] Push to GitHub (needs GitHub login on this machine)
+- [ ] Rename local folder `cake-catalogue` to `glazed`
+
+## M1 Infrastructure
+- [ ] `package.json`, `.eslintrc`, `src/shared/config.js`
+- [ ] `template.yaml`: S3 bucket (private, versioned), CloudFront with OAC and security headers
+- [ ] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
+- [ ] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas
+- [ ] `sam validate` and `sam build` pass
+- [ ] Deploy stack `glazed-raasa-bake` and check the site loads over HTTPS
+- [ ] `README.md` first version, `docs/ARCHITECTURE.md`
+
+## M2 Catalogue builder
+- [ ] Shared helpers: S3 key parsing, validation
+- [ ] `build-catalogue` Lambda: thumbnails, display images, `catalogue.json`
+- [ ] SQS queue with batching window, CloudFront invalidation
+- [ ] Unit tests for key parsing and catalogue building
+
+## M3 Public site
+- [ ] Home page with category cards
+- [ ] Category grid with lazy loading
+- [ ] Lightbox with keyboard support
+- [ ] Deep links with URL hash
+
+## M4 Admin APIs
+- [ ] Group check helper (`admins`, `superadmins`)
+- [ ] `POST /upload-url` (presigned POST with size and type limits)
+- [ ] `GET /photos` and `DELETE /photos`
+- [ ] `docs/API.md`
+
+## M5 Admin UI
+- [ ] Login with Cognito, forced password change
+- [ ] Upload with progress and errors
+- [ ] Photo list and delete with confirmation
+
+## M5b Branding and users
+- [ ] Default `branding.json`
+- [ ] `branding` Lambda (get, save, asset upload URL)
+- [ ] Branding editor with live preview and contrast check
+- [ ] Public site and admin header apply branding
+- [ ] `users` Lambda and user management screen
+- [ ] `docs/EXTENDING.md`
+
+## M6 Hardening and docs
+- [ ] Content-Security-Policy and security header check
+- [ ] `scripts/deploy.ps1` and `scripts/create-admin.ps1`
+- [ ] `docs/ADD-A-CUSTOMER.md`, final README
+- [ ] Full end-to-end check against all acceptance criteria
