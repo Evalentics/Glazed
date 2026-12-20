@@ -30,7 +30,7 @@ A lightweight web application that shows cake photos grouped by category. Photos
 
 ## 4. Assumptions
 
-- One AWS account and one region (default `ap-south-1`, configurable).
+- One AWS account (`897768184156`) and one region (`us-east-1`). Access is through the SSO CLI profile `AdministratorAccess-897768184156`. All AWS commands and scripts must pass `--profile` explicitly. No static access keys are used.
 - Fewer than 5 admins, fewer than 20 categories, fewer than 2,000 photos.
 - Traffic is low (under 10,000 page views a month).
 - Deployment tooling: AWS CLI configured on the developer machine with permissions to create the stack.
@@ -197,7 +197,8 @@ cake-catalogue/
 - Bulk category rename.
 
 ## 11. Open Questions
-1. AWS region and account to use?
-2. Should deleting a category with photos be allowed, or only per-photo deletion?
-3. Is a visual style or brand colour needed for the site?
-4. Who are the first admin users (emails)?
+1. Should deleting a category with photos be allowed, or only per-photo deletion?
+2. Is a visual style or brand colour needed for the site?
+3. Who are the first admin users (emails)?
+
+Resolved: AWS account `897768184156`, region `us-east-1`, SSO profile `AdministratorAccess-897768184156`.
