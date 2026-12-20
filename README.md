@@ -47,11 +47,24 @@ sam deploy --stack-name glazed-<customer> --region us-east-1 --profile Administr
 
 Both users get an email with a temporary password and must change it at first sign-in.
 
-Upload the site files after a deploy (the placeholder page for now):
+Upload the site files after a deploy, then clear them from the CloudFront cache:
 
 ```
-aws s3 sync site/ s3://glazed-<customer>-<account id>/site/ --profile AdministratorAccess-897768184156
+aws s3 sync site/ s3://glazed-<customer>-<account id>/site/ --cache-control "public, max-age=300" --profile AdministratorAccess-897768184156
+aws cloudfront create-invalidation --distribution-id <DistributionId> --paths / /index.html /app.js /styles.css --profile AdministratorAccess-897768184156
 ```
+
+Do not add `--delete` to the sync. It would remove `catalogue.json`, which the Lambda writes and is not in the repo.
+
+## Add photos before the admin console exists
+
+Upload in the S3 console to `originals/<category>/<id>.<ext>`:
+
+- category: 2 to 30 lowercase letters, digits or hyphens, for example `wedding`
+- id: 6 to 40 lowercase letters or digits, for example `cake0001`
+- type: `jpg`, `png` or `webp`, up to 10 MB
+
+The site updates within a minute or two. Files that break these rules are skipped.
 
 ## Custom domain
 
