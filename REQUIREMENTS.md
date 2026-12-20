@@ -1,4 +1,4 @@
-# Cake Catalogue: Requirements
+# Glazed: Requirements
 
 Status: Draft v0.1
 
@@ -204,7 +204,7 @@ Errors use `{ "error": "<message>" }` with 400 (validation), 401, 403, 500.
 ## 8. Repository Layout
 
 ```
-cake-catalogue/
+glazed/
 ├─ REQUIREMENTS.md
 ├─ README.md
 ├─ template.yaml                  # SAM template
@@ -255,7 +255,7 @@ Open questions: none.
 
 Resolved:
 - Deployment model: one stack per customer (accepted).
-- First customer: Raasa Bake. `CustomerName` parameter value is `raasa-bake`. Stack name `cake-catalogue-raasa-bake`. Resource names derive from it, with the account ID appended where global uniqueness is needed (for example the S3 bucket `cake-catalogue-raasa-bake-897768184156`). Default business name in `branding.json` is "Raasa Bake".
+- First customer: Raasa Bake. `CustomerName` parameter value is `raasa-bake`. Stack name `glazed-raasa-bake`. Resource names derive from it, with the account ID appended where global uniqueness is needed (for example the S3 bucket `glazed-raasa-bake-897768184156`). Default business name in `branding.json` is "Raasa Bake".
 - Categories cannot be deleted. They disappear when empty (FR-18).
 - Branding is customizable per customer by the super admin (5.5).
 - First users: super admin `admin@evalentics.com`, customer admin `sales@evalentics.com`.
