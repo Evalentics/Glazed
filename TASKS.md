@@ -14,7 +14,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `template.yaml`: S3 bucket (private, versioned), CloudFront with OAC and security headers
 - [x] `template.yaml`: Cognito pool, groups `admins` and `superadmins`, two users
 - [x] `template.yaml`: HTTP API with JWT authorizer, placeholder Lambdas
-- [ ] `sam validate` and `sam build` pass
+- [x] `sam validate` and `sam build` pass
 - [ ] Deploy stack `glazed-raasa-bake` and check the site loads over HTTPS
 - [ ] `README.md` first version, `docs/ARCHITECTURE.md`
 
