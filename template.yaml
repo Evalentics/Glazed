@@ -10,6 +10,15 @@ Parameters:
     Description: Short lowercase name of the customer, used in resource names
     AllowedPattern: '^[a-z0-9-]{2,30}$'
     ConstraintDescription: 2 to 30 lowercase letters, digits or hyphens
+  SuperAdminEmail:
+    Type: String
+    Description: Product owner account, created in the superadmins group
+    Default: admin@evalentics.com
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+  CustomerAdminEmail:
+    Type: String
+    Description: Customer shop owner account, created in the admins group
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
 
 Resources:
   # Private bucket for site files, originals, thumbnails and branding.
@@ -179,7 +188,115 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
 
+  # Sign-in for the admin console. Self-signup is off, so only users we create can log in (FR-8).
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub 'glazed-${CustomerName}'
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      # Email is the login name (FR-7).
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      UsernameConfiguration:
+        CaseSensitive: false
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          # A temporary password sent by email stays valid for 7 days.
+          TemporaryPasswordValidityDays: 7
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+
+  # Browser app client. No secret, because a secret cannot be kept safe in browser code.
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub 'glazed-${CustomerName}-web'
+      GenerateSecret: false
+      # SRP sends a proof of the password, never the password itself.
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      # Same error for unknown users and wrong passwords, so emails cannot be probed.
+      PreventUserExistenceErrors: ENABLED
+      # The admin UI signs out when the refresh token expires (FR-11).
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  # Groups checked by the API (FR-9). Super admins are also allowed every admin action in code.
+  AdminsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: admins
+      Description: Can manage photos
+  SuperAdminsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: superadmins
+      Description: Can manage photos, branding and admin users
+
+  # Initial users. Cognito emails each one a temporary password and forces a change at first sign-in (FR-10).
+  SuperAdminUser:
+    Type: AWS::Cognito::UserPoolUser
+    Properties:
+      UserPoolId: !Ref UserPool
+      Username: !Ref SuperAdminEmail
+      DesiredDeliveryMediums:
+        - EMAIL
+      UserAttributes:
+        - Name: email
+          Value: !Ref SuperAdminEmail
+        - Name: email_verified
+          Value: 'true'
+  SuperAdminMembership:
+    Type: AWS::Cognito::UserPoolUserToGroupAttachment
+    DependsOn: [SuperAdminUser]
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: !Ref SuperAdminsGroup
+      Username: !Ref SuperAdminEmail
+  CustomerAdminUser:
+    Type: AWS::Cognito::UserPoolUser
+    Properties:
+      UserPoolId: !Ref UserPool
+      Username: !Ref CustomerAdminEmail
+      DesiredDeliveryMediums:
+        - EMAIL
+      UserAttributes:
+        - Name: email
+          Value: !Ref CustomerAdminEmail
+        - Name: email_verified
+          Value: 'true'
+  CustomerAdminMembership:
+    Type: AWS::Cognito::UserPoolUserToGroupAttachment
+    DependsOn: [CustomerAdminUser]
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: !Ref AdminsGroup
+      Username: !Ref CustomerAdminEmail
+
 Outputs:
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
   BucketName:
     Value: !Ref SiteBucket
   SiteUrl:
