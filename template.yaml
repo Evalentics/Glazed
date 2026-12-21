@@ -173,21 +173,37 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
               Value: same-origin
               Override: true
 
-  # Turns a request for a folder (for example /admin/) into /admin/index.html,
-  # because S3 does not do this by itself and the default root object only covers "/".
+  # Turns a request for a folder (for example /admin/) into /admin/index.html, because S3 does not
+  # do this by itself and the default root object only covers "/". A folder link without the
+  # slash (/admin) is redirected to /admin/, so the browser shows the right address. Paths with a
+  # file extension (/app.js, /thumbs/x/y.webp) pass through unchanged.
   DirectoryIndexFunction:
     Type: AWS::CloudFront::Function
     Properties:
       Name: !Sub 'glazed-${CustomerName}-directory-index'
       AutoPublish: true
       FunctionConfig:
-        Comment: Append index.html to folder requests
+        Comment: Folder index and trailing-slash redirect
         Runtime: cloudfront-js-2.0
       FunctionCode: |
         function handler(event) {
           var request = event.request;
-          if (request.uri.endsWith('/')) {
-            request.uri += 'index.html';
+          var uri = request.uri;
+          if (uri.endsWith('/')) {
+            request.uri = uri + 'index.html';
+            return request;
+          }
+          var last = uri.substring(uri.lastIndexOf('/') + 1);
+          if (last.indexOf('.') === -1) {
+            var qs = Object.keys(request.querystring).map(function (k) {
+              var v = request.querystring[k];
+              return v.value ? k + '=' + v.value : k;
+            }).join('&');
+            return {
+              statusCode: 301,
+              statusDescription: 'Moved Permanently',
+              headers: { location: { value: uri + '/' + (qs ? '?' + qs : '') } }
+            };
           }
           return request;
         }
