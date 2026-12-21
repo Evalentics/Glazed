@@ -91,6 +91,9 @@ module.exports = {
     file: 'data/codes.json',
   },
 
+  // Category display names, old-name redirects and a waiting rename (FR-43 to FR-45). Private.
+  categoriesFile: 'data/categories.json',
+
   // S3 key prefixes. Layout is described in REQUIREMENTS.md section 7.
   prefixes: {
     originals: 'originals/',

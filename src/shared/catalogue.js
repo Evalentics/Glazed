@@ -34,7 +34,9 @@ function planSync(originals, thumbKeys, displayKeys, metaKeys = [], shareKeys = 
 // priceNote (FR-34); only filled fields are written. Returns the catalogue. Categories and photos are
 // sorted so the same input always gives the same output (FR-23), and categories without photos do not
 // appear (FR-6, FR-18).
-function buildCatalogue(photos, generatedAt) {
+// names maps folders to display names and redirects maps old folders to new ones (FR-43, FR-45);
+// both are optional.
+function buildCatalogue(photos, generatedAt, names = {}, redirects = {}) {
   const byCategory = new Map();
   for (const p of photos) {
     if (!byCategory.has(p.category)) byCategory.set(p.category, []);
@@ -47,6 +49,7 @@ function buildCatalogue(photos, generatedAt) {
     );
     return {
       name,
+      ...(names[name] ? { title: names[name] } : {}),
       count: list.length,
       photos: list.map((p) => {
         const entry = {
@@ -65,14 +68,17 @@ function buildCatalogue(photos, generatedAt) {
     };
   });
 
-  return { generatedAt, categories };
+  // Sorted keys, so the same redirects always give the same file.
+  const sortedRedirects = Object.fromEntries(Object.entries(redirects).sort(([a], [b]) => a.localeCompare(b)));
+  return { generatedAt, categories, redirects: sortedRedirects };
 }
 
-// Compares two catalogues ignoring generatedAt. Returns true when the photo lists are the same,
-// so the Lambda can skip a pointless write and cache invalidation.
+// Compares two catalogues ignoring generatedAt. Returns true when the photos, names and redirects
+// are the same, so the Lambda can skip a pointless write and cache invalidation.
 function sameContent(a, b) {
   if (!a || !b) return false;
-  return JSON.stringify(a.categories) === JSON.stringify(b.categories);
+  return JSON.stringify(a.categories) === JSON.stringify(b.categories)
+    && JSON.stringify(a.redirects || {}) === JSON.stringify(b.redirects || {});
 }
 
 module.exports = { planSync, buildCatalogue, sameContent };

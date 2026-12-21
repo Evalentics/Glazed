@@ -12,6 +12,7 @@ const {
   GetObjectCommand,
   PutObjectCommand,
   DeleteObjectsCommand,
+  CopyObjectCommand,
 } = require('@aws-sdk/client-s3');
 const { CloudFrontClient, CreateInvalidationCommand } = require('@aws-sdk/client-cloudfront');
 
@@ -21,6 +22,7 @@ const { planSync, buildCatalogue, sameContent } = require('../../shared/catalogu
 const { normalize: normalizeDetails } = require('../../shared/details');
 const codes = require('../../shared/codes');
 const cakePage = require('../../shared/cakepage');
+const cats = require('../../shared/categories');
 
 const s3 = new S3Client({});
 const cloudfront = new CloudFrontClient({});
@@ -131,6 +133,57 @@ async function readCodes() {
   return state;
 }
 
+// Reads the category state (names, redirects, waiting rename). A broken file stops the run, so a
+// rename is never half-applied from bad data.
+async function readCategories() {
+  const state = await readJson(config.categoriesFile);
+  if (state === null) return cats.emptyState();
+  if (!cats.isValidState(state)) throw new Error(`${config.categoriesFile} is not valid; fix or restore it from a previous version`);
+  return state;
+}
+
+// Every prefix that holds per-photo files, which a rename must move together.
+const PHOTO_PREFIXES = () => [config.prefixes.originals, config.prefixes.thumbs, config.prefixes.display, config.prefixes.share, config.prefixes.meta];
+
+// Moves every file of a category to its new folder and records the result (FR-44, FR-45).
+// Copies first and deletes only after every copy worked, so a failed run can simply run again:
+// files already copied are copied again, nothing is lost. The code list moves with the photos,
+// so codes and cake pages stay the same. Inputs: category state and code state (both changed).
+// Returns how many files were moved.
+async function applyRename(catState, codeState) {
+  const { from, to, name } = catState.pending;
+  const keysByPrefix = {};
+  await Promise.all(PHOTO_PREFIXES().map(async (prefix) => {
+    keysByPrefix[prefix] = (await listAll(`${prefix}${from}/`)).map((o) => o.key);
+  }));
+  // Keep each photo's first upload time before its object gets a new date by the copy.
+  for (const o of await listAll(`${config.prefixes.originals}${from}/`)) {
+    const parsed = keys.parseOriginalKey(o.key);
+    const entry = parsed && codeState.photos[`${parsed.category}/${parsed.id}`];
+    if (entry && !entry.uploadedAt) entry.uploadedAt = o.lastModified.toISOString();
+  }
+
+  const moves = cats.planMove(keysByPrefix, from, to);
+  await inGroups(moves, PARALLEL_SMALL, (m) => s3.send(new CopyObjectCommand({
+    Bucket: bucket,
+    CopySource: encodeURIComponent(`${bucket}/${m.from}`).replace(/%2F/g, '/'),
+    Key: m.to,
+    MetadataDirective: 'COPY',
+  })));
+  await deleteKeys(moves.map((m) => m.from));
+
+  Object.assign(codeState, cats.remapCodes(codeState, from, to));
+  catState.names[to] = name;
+  delete catState.names[from];
+  catState.redirects = cats.addRedirect(catState.redirects, from, to);
+  catState.pending = null;
+  // Saved now, so a later failure in this run cannot apply the rename twice.
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: config.codes.file, Body: JSON.stringify(codeState), ContentType: 'application/json' }));
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: config.categoriesFile, Body: JSON.stringify(catState), ContentType: 'application/json' }));
+  console.log(`Renamed category ${from} -> ${to}: ${moves.length} files moved`);
+  return moves.length;
+}
+
 // Reads the business name for the cake pages, or a neutral fallback.
 async function businessName() {
   try {
@@ -144,11 +197,12 @@ async function businessName() {
 // Writes the page of every ready photo whose content changed, and deletes pages of removed photos.
 // Inputs: ready photos (with code and details), code state, removed codes.
 // Returns how many pages were written or deleted.
-async function syncPages(ready, state, removed) {
+async function syncPages(ready, state, removed, catState) {
   const name = await businessName();
   let changed = 0;
   await inGroups(ready, PARALLEL_SMALL, async (photo) => {
-    const html = cakePage.render({ ...photo, ...(photo.details || {}) }, siteUrl, name);
+    const title = cats.titleOf(photo.category, catState);
+    const html = cakePage.render({ ...photo, ...(photo.details || {}) }, siteUrl, name, title);
     const hash = crypto.createHash('sha256').update(html).digest('hex').slice(0, 16);
     const entry = state.photos[`${photo.category}/${photo.id}`];
     if (entry.pageHash === hash) return;
@@ -174,6 +228,12 @@ exports.handler = async () => {
   if (!config.codes.prefixPattern.test(codePrefix || '')) {
     throw new Error('CODE_PREFIX must be 1 to 5 capital letters');
   }
+  // A waiting category rename is done first, before the bucket is listed (FR-44). This function
+  // never runs twice at once, so nothing else can see the category half-moved.
+  const catState = await readCategories();
+  const before = await readCodes();
+  const moved = catState.pending ? await applyRename(catState, before) : 0;
+
   const [originalObjects, thumbObjects, displayObjects, metaObjects, shareObjects] = await Promise.all([
     listAll(config.prefixes.originals),
     listAll(config.prefixes.thumbs),
@@ -212,11 +272,15 @@ exports.handler = async () => {
 
   await deleteKeys(plan.orphans);
 
-  // Every photo keeps its code, even one that failed to resize this time (FR-37).
-  const before = await readCodes();
+  // Every photo keeps its code, even one that failed to resize this time (FR-37), and its first
+  // upload time, which survives a category rename (FR-44).
   const assigned = codes.assignCodes(before, originals, codePrefix);
   const state = assigned.state;
-  for (const o of originals) o.code = state.photos[`${o.category}/${o.id}`].code;
+  for (const o of originals) {
+    const entry = state.photos[`${o.category}/${o.id}`];
+    o.code = entry.code;
+    o.uploadedAt = entry.uploadedAt || o.uploadedAt;
+  }
 
   // Only photos with all images go into the catalogue, with their details when they have any.
   const metaSet = new Set(metaObjects.map((o) => o.key));
@@ -226,7 +290,7 @@ exports.handler = async () => {
     if (metaSet.has(key)) photo.details = await readDetails(key);
   });
 
-  const pagesChanged = await syncPages(ready, state, assigned.removed);
+  const pagesChanged = await syncPages(ready, state, assigned.removed, catState);
   // The code list is saved before the catalogue, so a code shown on the site is always on record.
   if (assigned.changed || pagesChanged > 0) {
     await s3.send(new PutObjectCommand({
@@ -234,7 +298,10 @@ exports.handler = async () => {
     }));
   }
 
-  const catalogue = buildCatalogue(ready, new Date().toISOString());
+  // Display names and old-folder redirects go to the public site through the catalogue (FR-43, FR-45).
+  // A folder that holds photos again is never redirected away.
+  const folders = new Set(ready.map((p) => p.category));
+  const catalogue = buildCatalogue(ready, new Date().toISOString(), catState.names, cats.liveRedirects(catState.redirects, folders));
   let written = false;
   if (!sameContent(await readJson(config.files.catalogue), catalogue)) {
     await s3.send(
@@ -267,6 +334,7 @@ exports.handler = async () => {
     failed: failed.size,
     removed: plan.orphans.length,
     newCodes: state.next - before.next,
+    renamedFiles: moved,
     pagesChanged,
     catalogueWritten: written,
   };

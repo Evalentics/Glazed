@@ -3,7 +3,7 @@
 'use strict';
 
 (function () {
-  const state = { categories: [], current: null, index: 0, opener: null, siteName: document.title };
+  const state = { categories: [], redirects: {}, current: null, index: 0, opener: null, siteName: document.title };
   const $ = (id) => document.getElementById(id);
 
   // Turns a category name like "wedding-cakes" into "Wedding cakes" for display.
@@ -20,7 +20,7 @@
   // Alt text is the cake's name when it has one, otherwise the category name plus the photo number (NFR-7).
   function altText(category, i) {
     const photo = category.photos[i];
-    return photo && photo.name ? photo.name : `${displayName(category.name)} cake ${i + 1}`;
+    return photo && photo.name ? photo.name : `${titleOf(category)} cake ${i + 1}`;
   }
 
   // Indian rupee format with lakh grouping, for example "₹1,200" or "₹1,25,000".
@@ -49,7 +49,14 @@
     if (res.status === 403 || res.status === 404) return [];
     if (!res.ok) throw new Error(`catalogue.json returned ${res.status}`);
     const data = await res.json();
+    // Old category links keep working after a rename (FR-45).
+    state.redirects = data.redirects || {};
     return (data.categories || []).filter((c) => c.photos && c.photos.length > 0);
+  }
+
+  // The shown name of a category: its display name, or one made from the folder (FR-43).
+  function titleOf(cat) {
+    return cat.title || displayName(cat.name);
   }
 
   // Shows a short message under the content, or clears it when text is empty.
@@ -77,7 +84,7 @@
       link.href = '#' + cat.name;
 
       const title = document.createElement('h2');
-      title.textContent = displayName(cat.name);
+      title.textContent = titleOf(cat);
       const count = document.createElement('p');
       count.className = 'muted';
       count.textContent = cat.count === 1 ? '1 photo' : `${cat.count} photos`;
@@ -93,7 +100,7 @@
 
   // Draws one category as a grid of thumbnails. Each thumbnail is a button that opens the lightbox (FR-2).
   function renderCategory(cat) {
-    $('category-title').textContent = displayName(cat.name);
+    $('category-title').textContent = titleOf(cat);
     $('category-count').textContent = cat.count === 1 ? '1 photo' : `${cat.count} photos`;
     const grid = $('photo-grid');
     grid.replaceChildren();
@@ -118,7 +125,7 @@
       }
       grid.append(item);
     });
-    document.title = `${displayName(cat.name)} | ${state.siteName}`;
+    document.title = `${titleOf(cat)} | ${state.siteName}`;
     setStatus('');
   }
 
@@ -126,7 +133,13 @@
   // Input: moveFocus, true when the user navigated, so screen readers hear the new heading.
   function route(moveFocus) {
     if ($('lightbox').open) $('lightbox').close();
-    const name = decodeURIComponent(location.hash.slice(1));
+    let name = decodeURIComponent(location.hash.slice(1));
+    // A renamed category's old link: show the new one and fix the address without a new history
+    // entry, so the Back button still works (FR-45).
+    if (name && !state.categories.some((c) => c.name === name) && state.redirects[name]) {
+      name = state.redirects[name];
+      history.replaceState(null, '', `#${name}`);
+    }
     const cat = state.categories.find((c) => c.name === name);
     const showCategory = Boolean(name && cat);
 

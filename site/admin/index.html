@@ -78,8 +78,9 @@
               </div>
               <div id="new-category-row" hidden>
                 <label for="new-category" class="visually-hidden">New category name</label>
-                <input id="new-category" type="text" placeholder="for example wedding-cakes" maxlength="30" aria-describedby="category-rules">
-                <p id="category-rules" class="hint">2 to 30 lowercase letters, digits or hyphens.</p>
+                <input id="new-category" type="text" placeholder="for example Eggless / Jain | Kids" maxlength="40" aria-describedby="category-rules new-category-preview">
+                <p id="category-rules" class="hint">Up to 40 characters: letters, digits, spaces and / | &amp; - ' ( ) , .</p>
+                <p id="new-category-preview" class="hint link-preview" aria-live="polite"></p>
               </div>
             </fieldset>
 
@@ -111,6 +112,7 @@
                 <option value="newest">Newest first</option>
                 <option value="taps">Most order taps</option>
               </select>
+              <button type="button" id="rename-start" class="button secondary" hidden>Rename category</button>
             </div>
           </div>
           <p class="hint">Order taps count how often visitors pressed Order on WhatsApp for each cake. Only admins see them. A tap is not a confirmed order.</p>
@@ -143,6 +145,24 @@
             <div class="form-actions">
               <button type="submit" class="button">Save</button>
               <button type="button" id="details-cancel" class="button secondary">Cancel</button>
+            </div>
+          </form>
+        </dialog>
+
+        <!-- Rename a category (FR-43 to FR-45). The link preview shows the folder the name gives. -->
+        <dialog id="rename-dialog" class="details-dialog" aria-labelledby="rename-title">
+          <form id="rename-form" novalidate>
+            <h2 id="rename-title">Rename category</h2>
+            <p class="muted">Now: <strong id="rename-current"></strong></p>
+            <label for="rename-name">New name</label>
+            <input id="rename-name" type="text" maxlength="40" aria-describedby="rename-rules rename-preview">
+            <p id="rename-rules" class="hint">Up to 40 characters: letters, digits, spaces and / | &amp; - ' ( ) , .</p>
+            <p id="rename-preview" class="hint link-preview" aria-live="polite"></p>
+            <p class="hint">Cake codes and cake pages stay the same, and old category links keep working. Choosing the name of another category merges the two.</p>
+            <p id="rename-error" class="message" role="alert" hidden></p>
+            <div class="form-actions">
+              <button type="submit" class="button">Save</button>
+              <button type="button" id="rename-cancel" class="button secondary">Cancel</button>
             </div>
           </form>
         </dialog>

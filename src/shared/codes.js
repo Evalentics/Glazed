@@ -38,10 +38,20 @@ function assignCodes(state, photos, prefix) {
     .filter((p) => !out.photos[`${p.category}/${p.id}`])
     .sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt) || a.id.localeCompare(b.id));
   for (const p of fresh) {
-    out.photos[`${p.category}/${p.id}`] = { code: formatCode(prefix, out.next), pageHash: '' };
+    out.photos[`${p.category}/${p.id}`] = { code: formatCode(prefix, out.next), pageHash: '', uploadedAt: p.uploadedAt };
     out.next += 1;
   }
-  return { state: out, changed: removed.length > 0 || fresh.length > 0, removed };
+  // The first upload time is kept here, because moving a photo to a renamed category gives its
+  // S3 object a new date (FR-44). Entries made before this was added get it now.
+  let backfilled = false;
+  for (const p of photos) {
+    const entry = out.photos[`${p.category}/${p.id}`];
+    if (!entry.uploadedAt) {
+      out.photos[`${p.category}/${p.id}`] = { ...entry, uploadedAt: p.uploadedAt };
+      backfilled = true;
+    }
+  }
+  return { state: out, changed: removed.length > 0 || fresh.length > 0 || backfilled, removed };
 }
 
 // Checks that a state read from S3 has the expected shape. Returns true or false.

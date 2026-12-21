@@ -60,7 +60,7 @@ Initial users:
 - FR-11: Sessions use Cognito tokens. The admin UI signs out when the refresh token expires.
 
 ### 5.3 Admin photo management
-- FR-12: An admin can select an existing category or create a new one. Category names are lowercase letters, digits and hyphens, 2 to 30 characters.
+- FR-12: An admin can select an existing category or create a new one by typing its display name (FR-43). The category's folder, used in storage and links, is 2 to 30 lowercase letters, digits and hyphens, made from the display name automatically.
 - FR-13: An admin can upload one or many photos at once (drag and drop or file picker), with per-file progress and error display.
 - FR-14: Accepted types: JPEG, PNG, WebP. Maximum 10 MB per file. Other files are rejected in the browser and again on the server.
 - FR-15: Uploads go directly from the browser to S3 using presigned URLs. Files do not pass through Lambda.
@@ -106,6 +106,11 @@ Initial users:
 - FR-40: Visitors can share a cake's link with the phone's share menu, or copy it where there is none.
 - FR-41: An admin can mark a cake sold out, and available again, with one click on its photo card or in its details form. A sold-out cake keeps its photo, page and Share button, shows "Sold out", and has no Order button. Only the sold-out flag changes; the cake's other details are kept.
 - FR-42: Each press of "Order on WhatsApp" is counted per cake, at most once per cake per browser visit. Admins see the total and the last 30 days on each photo card and can sort by it. Counts are never shown on the public site, no personal data is stored, and taps older than about 400 days are removed. A tap is not a confirmed order. The public counting endpoint accepts only existing codes and is rate-limited.
+
+### 5.8 Category names and renames (all admins)
+- FR-43: Every category has a display name that admins type and visitors see, up to 40 characters: letters of any script (including Hindi and Marathi), digits, spaces and `/ | & - ' ( ) , .`, with at least 2 letters or digits. Its folder is made automatically: lowercase, `&` as "and", accents and apostrophes removed, other signs as one hyphen, cut to 30 characters at a word; a name with no Latin letters or digits gets `category-N`. The console shows the resulting link before saving. Categories never named show a name made from the folder, for example "Birthday cakes".
+- FR-44: An admin can rename a category. When only the wording changes and the folder stays the same, nothing moves. When the folder changes, every file of its photos (original, thumbnail, display and share images, details) moves to the new folder, while cake codes, cake pages, details and first upload times stay the same. The move is done by the catalogue builder, one rename at a time; during it, uploads, detail changes, sold-out changes and deletes in that category are refused with a message. Old files stay recoverable for 30 days through S3 versioning; there is no undo button.
+- FR-45: Renaming a category to the name of an existing one merges them, after a warning showing both photo counts. Photos with the same id in both categories block the merge. Old category links redirect to the new category forever, including after several renames; a folder that is in use again is never redirected.
 
 ## 6. Non-Functional Requirements
 
@@ -202,6 +207,8 @@ All admin routes need `Authorization: Bearer <id token>`.
 | `PUT /photos/meta` | `{ category, id, name, description, price, priceNote, soldOut }` | `{ details }` with the saved, cleaned fields |
 | `PATCH /photos/meta` | `{ category, id, soldOut }` | `{ details }`; other details are kept |
 | `GET /order-stats` | none | `{ counts: { "<code>": { total, recent } }, recentDays }` |
+| `GET /categories/suggest?name=&current=` | none | `{ name, folder, exists, photos, title }` |
+| `PUT /categories` | `{ folder, name, merge? }` | `200` name saved, `202` move queued, `409` merge needs confirming or another rename is running |
 
 Public, no sign-in:
 
@@ -276,6 +283,7 @@ glazed/
 | M7 Cake details | Name, description and price per photo: API, catalogue, admin form, public grid and lightbox | FR-34 to FR-36 verified on the live stack |
 | M8 Codes and WhatsApp orders | Cake codes, cake pages with link previews, Order on WhatsApp, Share, code search | FR-37 to FR-40 verified on the live stack |
 | M9 Sold out and order taps | Sold-out toggle, order tap counter (`orders` Lambda), admin counts and sort | FR-41 and FR-42 verified on the live stack |
+| M10 Category names and renames | Display names, folder rules, rename and merge with file moves, redirects | FR-43 to FR-45 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.
@@ -286,7 +294,6 @@ glazed/
 ## 10. Future (not in v1)
 - Custom domain with ACM and Route 53.
 - Photo reordering and cover selection.
-- Bulk category rename.
 
 ## 11. Decisions and Open Questions
 

@@ -21,6 +21,8 @@
     // taps: order tap counts by code (FR-42); recentDays: the window of the "recent" count.
     pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null, codes: new Map(),
     taps: {}, recentDays: 30,
+    // titles: category display names from catalogue.json; savedTitles: names saved in this session (FR-43).
+    titles: new Map(), savedTitles: new Map(), renaming: null, syncRenameButton: () => {},
     staged: [], finished: [], stageCount: 0, uploading: false,
   };
 
@@ -222,7 +224,7 @@
     const keep = select.value;
     select.replaceChildren();
     if (firstLabel) select.append(new Option(firstLabel, ''));
-    for (const n of names) select.append(new Option(displayName(n), n));
+    for (const n of names) select.append(new Option(categoryTitle(n), n));
     if ([...select.options].some((o) => o.value === keep)) select.value = keep;
   }
 
@@ -244,6 +246,7 @@
     const names = categories();
     fillSelect($('existing-category'), names);
     fillSelect($('filter-category'), names, 'All categories');
+    state.syncRenameButton();
 
     // With no categories yet, the only choice is to create one.
     const none = names.length === 0;
@@ -262,6 +265,7 @@
       if (res.ok) {
         for (const c of (await res.json()).categories) {
           for (const p of c.photos) {
+            if (c.title) state.titles.set(c.name, c.title);
             const { name, description, price, priceNote, soldOut } = p;
             fromCatalogue.set(`${c.name}/${p.id}`, { name, description, price, priceNote, soldOut });
             if (p.code) state.codes.set(`${c.name}/${p.id}`, p.code);
@@ -435,7 +439,7 @@
       const item = document.createElement('li');
       const img = document.createElement('img');
       img.loading = 'lazy';
-      img.alt = `${displayName(photo.category)} photo`;
+      img.alt = `${categoryTitle(photo.category)} photo`;
       img.src = photo.thumbUrl;
       // The thumbnail does not exist for a few seconds after upload.
       img.addEventListener('error', () => {
@@ -448,7 +452,7 @@
       const d = photo.details || {};
       if (d.name) img.alt = d.name;
       const uploaded = new Date(photo.uploadedAt).toLocaleDateString();
-      const label = d.name || `${displayName(photo.category)} photo uploaded ${uploaded}`;
+      const label = d.name || `${categoryTitle(photo.category)} photo uploaded ${uploaded}`;
 
       const info = document.createElement('div');
       info.className = 'meta';
@@ -458,7 +462,7 @@
       const price = document.createElement('p');
       price.textContent = priceText(d);
       const where = document.createElement('p');
-      where.textContent = `${displayName(photo.category)} · ${uploaded}`;
+      where.textContent = `${categoryTitle(photo.category)} · ${uploaded}`;
       // The code is given by the catalogue builder, so a new photo has none for a few seconds.
       const code = document.createElement('p');
       code.className = 'photo-code';
@@ -509,8 +513,8 @@
   // Deletes a photo after the admin confirms (FR-17). A category with no photos left disappears (FR-18).
   async function deletePhoto(photo, button) {
     const last = state.photos.filter((p) => p.category === photo.category).length === 1;
-    const warning = last ? `\n\nThis is the last photo in "${displayName(photo.category)}", so the category will disappear.` : '';
-    if (!window.confirm(`Delete this photo from "${displayName(photo.category)}"?${warning}`)) return;
+    const warning = last ? `\n\nThis is the last photo in "${categoryTitle(photo.category)}", so the category will disappear.` : '';
+    if (!window.confirm(`Delete this photo from "${categoryTitle(photo.category)}"?${warning}`)) return;
 
     button.disabled = true;
     let res;
@@ -527,6 +531,7 @@
       const names = categories();
       fillSelect($('existing-category'), names);
       fillSelect($('filter-category'), names, 'All categories');
+    state.syncRenameButton();
       renderPhotos();
       showMessage('Photo deleted. The public site updates within a minute.', true);
     } else {
@@ -544,16 +549,173 @@
     $('new-category-row').hidden = !isNew;
   }
 
-  // Reads the chosen category. Returns { name } or { error }. New names are tidied to the allowed form.
-  function chosenCategory() {
-    const isNew = document.querySelector('input[name="category-mode"]:checked').value === 'new';
-    const name = isNew
-      ? $('new-category').value.trim().toLowerCase().replace(/\s+/g, '-')
-      : $('existing-category').value;
-    if (!new RegExp(cfg.categoryPattern).test(name)) {
-      return { error: 'Please choose a category. New names use 2 to 30 lowercase letters, digits or hyphens.' };
+  // Asks the server which folder a display name gives (FR-43). The rules live only on the server,
+  // so the browser never disagrees with it. Inputs: name and the current folder when renaming.
+  // Returns { folder, exists, photos, title } or { error }.
+  async function suggestFolder(name, current) {
+    const q = `name=${encodeURIComponent(name)}${current ? `&current=${encodeURIComponent(current)}` : ''}`;
+    try {
+      const res = await api('GET', `/categories/suggest?${q}`);
+      if (res.status === 200) return res.data;
+      return { error: (res.data && res.data.error) || 'That name cannot be used.' };
+    } catch (err) {
+      return { error: err.message === 'signed out' ? 'Signed out.' : 'Could not check the name. Please try again.' };
     }
-    return { name };
+  }
+
+  // Shows the link a typed name will get, after the admin pauses typing. Inputs: the input, the
+  // element for the preview, the current folder (when renaming) and a function given each result.
+  function previewWhileTyping(input, out, current, onResult) {
+    let timer = null;
+    let seq = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const value = input.value;
+      if (!value.trim()) { out.textContent = ''; if (onResult) onResult(null); return; }
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        const r = await suggestFolder(value, current && current());
+        if (mine !== seq) return;
+        if (r.error) {
+          out.textContent = r.error;
+          out.classList.add('bad');
+        } else {
+          out.classList.remove('bad');
+          const link = `${location.host}/#${r.folder}`;
+          out.textContent = r.exists && r.folder !== (current && current())
+            ? `Link: ${link}. "${r.title}" already exists with ${r.photos} photo${r.photos === 1 ? '' : 's'}.`
+            : `Link: ${link}`;
+        }
+        if (onResult) onResult(r);
+      }, 350);
+    });
+  }
+
+  // Reads the chosen category for an upload. A new category's display name becomes a folder through
+  // the server. Returns { name: folder, title, isNew } or { error }.
+  async function chosenCategory() {
+    const isNew = document.querySelector('input[name="category-mode"]:checked').value === 'new';
+    if (!isNew) {
+      const folder = $('existing-category').value;
+      return folder ? { name: folder, title: categoryTitle(folder), isNew: false } : { error: 'Please choose a category.' };
+    }
+    const typed = $('new-category').value;
+    if (!typed.trim()) return { error: 'Please type a name for the new category.' };
+    const r = await suggestFolder(typed);
+    if (r.error) return { error: r.error };
+    return { name: r.folder, title: r.name, isNew: !r.exists };
+  }
+
+  // Saves a category's display name, for example after the first upload into a new category.
+  async function saveCategoryName(folder, name) {
+    try {
+      const res = await api('PUT', '/categories', { folder, name });
+      if (res.status === 200) state.savedTitles.set(folder, res.data.name);
+    } catch {
+      // The photos are uploaded; the name can be set later with Rename.
+    }
+  }
+
+  // The shown name of a category: one saved in this session, the one in catalogue.json, or one made
+  // from the folder for categories never named (FR-43).
+  function categoryTitle(folder) {
+    return state.savedTitles.get(folder) || state.titles.get(folder) || displayName(folder);
+  }
+
+  // ---------- Rename ----------
+
+  // Opens the rename dialog for the category chosen in the filter (FR-44).
+  function openRename() {
+    const folder = $('filter-category').value;
+    if (!folder) return;
+    state.renaming = { folder, suggestion: null };
+    $('rename-current').textContent = categoryTitle(folder);
+    $('rename-name').value = categoryTitle(folder);
+    $('rename-preview').textContent = `Link: ${location.host}/#${folder}`;
+    $('rename-preview').classList.remove('bad');
+    $('rename-error').hidden = true;
+    $('rename-dialog').showModal();
+    $('rename-name').select();
+  }
+
+  // Waits until a rename shows in catalogue.json, then reloads the list on the new category.
+  async function waitForRename(from, to) {
+    const started = Date.now();
+    while (Date.now() - started < 120000) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const cat = await (await fetch('/catalogue.json', { cache: 'no-store' })).json();
+        const names = cat.categories.map((c) => c.name);
+        if (names.includes(to) && !names.includes(from)) {
+          await loadPhotos();
+          $('filter-category').value = to;
+          renderPhotos();
+          showMessage(`Renamed to "${categoryTitle(to)}". Old links still work.`, true);
+          $('rename-start').disabled = false;
+          return;
+        }
+      } catch {
+        // Try again.
+      }
+    }
+    $('rename-start').disabled = false;
+    showMessage('The rename is taking longer than usual. Refresh this page in a minute to see it.');
+  }
+
+  // Saves the rename. A merge into an existing category asks first (FR-45).
+  async function saveRename(e) {
+    e.preventDefault();
+    const { folder } = state.renaming;
+    const error = $('rename-error');
+    const name = $('rename-name').value;
+    const button = e.submitter || $('rename-form').querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      let res = await api('PUT', '/categories', { folder, name });
+      if (res.status === 409 && res.data && res.data.merge) {
+        const m = res.data.merge;
+        const ok = window.confirm(`"${m.intoName}" already has ${m.existing} photo${m.existing === 1 ? '' : 's'}.\n\n`
+          + `Merge the ${m.photos} photo${m.photos === 1 ? '' : 's'} of "${categoryTitle(folder)}" into it? This cannot be undone from the console.`);
+        if (!ok) { button.disabled = false; return; }
+        res = await api('PUT', '/categories', { folder, name, merge: true });
+      }
+      if (res.status === 200) {
+        state.savedTitles.set(folder, res.data.name);
+        $('rename-dialog').close();
+        const keep = $('filter-category').value;
+        fillSelect($('existing-category'), categories());
+        fillSelect($('filter-category'), categories(), 'All categories');
+        $('filter-category').value = keep;
+        renderPhotos();
+        showMessage('Name saved. The website shows it within about 30 seconds.', true);
+      } else if (res.status === 202) {
+        state.savedTitles.set(res.data.folder, res.data.name);
+        $('rename-dialog').close();
+        $('rename-start').disabled = true;
+        showMessage(`Renaming… ${res.data.photos} photo${res.data.photos === 1 ? '' : 's'} are moving. This takes about a minute; uploads to this category wait until it is done.`, true);
+        waitForRename(res.data.from, res.data.folder);
+      } else {
+        error.textContent = (res.data && res.data.error) || 'The category could not be renamed.';
+        error.hidden = false;
+      }
+    } catch (err) {
+      if (err.message !== 'signed out') { error.textContent = 'The category could not be renamed. Please try again.'; error.hidden = false; }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // Wires up the rename button and dialog.
+  function setUpRename() {
+    $('rename-start').addEventListener('click', openRename);
+    $('rename-form').addEventListener('submit', saveRename);
+    $('rename-cancel').addEventListener('click', () => $('rename-dialog').close());
+    previewWhileTyping($('rename-name'), $('rename-preview'), () => state.renaming && state.renaming.folder);
+    previewWhileTyping($('new-category'), $('new-category-preview'), null);
+    // Rename works on one category, so the button follows the filter.
+    const sync = () => { $('rename-start').hidden = !$('filter-category').value; };
+    $('filter-category').addEventListener('change', sync);
+    state.syncRenameButton = sync;
   }
 
   // Longest cake description, from src/shared/config.js through config.js (FR-34).
@@ -764,7 +926,7 @@
   async function uploadFiles() {
     const items = state.staged.filter((s) => !s.problem);
     if (items.length === 0) return;
-    const category = chosenCategory();
+    const category = await chosenCategory();
     if (category.error) { showMessage(category.error); return; }
 
     // Check every card first, so a typo in one price does not leave half the photos uploaded.
@@ -807,9 +969,12 @@
 
     const uploaded = results.filter(Boolean);
     if (uploaded.length === 0) return;
+    // A new category gets the display name the admin typed, now that it holds a photo (FR-43).
+    if (category.isNew) await saveCategoryName(category.name, category.title);
     // The new category is now an existing one.
     document.querySelector('input[name="category-mode"][value="existing"]').checked = true;
     $('new-category').value = '';
+    $('new-category-preview').textContent = '';
     await loadPhotos();
     $('existing-category').value = category.name;
     await waitForCatalogue(uploaded);
@@ -889,6 +1054,7 @@
     setUpSignIn();
     setUpUpload();
     setUpDetails();
+    setUpRename();
     window.addEventListener('hashchange', () => { if (!$('console-view').hidden) showTab(); });
     const session = await getSession();
     if (session) await enterConsole(session);

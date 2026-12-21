@@ -82,3 +82,12 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Admin console: Mark sold out / available, order taps on cards, sort by taps
 - [x] Unit tests (59) and live end-to-end check (21/21)
 - [x] Docs
+
+## M10 Category names and renames
+- [x] Name and folder rules, redirects, move plan (`src/shared/categories.js`), unit tests (69 in total)
+- [x] `GET /categories/suggest` and `PUT /categories` in the `photos` Lambda; busy guard on uploads, details, sold out and delete
+- [x] Catalogue builder: runs a waiting rename first (copy, then delete), re-maps codes, keeps first upload times, publishes titles and redirects
+- [x] Stack: permissions, queue message from the API, builder timeout 300 s, queue visibility 1800 s
+- [x] Public site: display names everywhere, old links redirect
+- [x] Admin console: display name for new categories with link preview, Rename category dialog with merge warning
+- [x] Live end-to-end check (22/24, the 2 misses were test timing; busy guard then checked separately 6/6) and docs

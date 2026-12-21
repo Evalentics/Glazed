@@ -32,6 +32,7 @@ Errors are JSON: `{ "error": "<message>" }`. Messages are safe to show to the us
 | `PUT /photos/meta`, `PATCH /photos/meta` | yes | yes | 403 |
 | `GET /order-stats` | yes | yes | 403 |
 | `POST /order-tap` | public, no sign-in | | |
+| `GET /categories/suggest`, `PUT /categories` | yes | yes | 403 |
 | `GET /branding`, `PUT /branding`, `POST /branding/asset-url` | 403 | yes | 403 |
 | `GET /users`, `POST /users`, `PATCH /users`, `DELETE /users` | 403 | yes | 403 |
 
@@ -310,3 +311,39 @@ Order tap counts for the admin console. Admins and super admins only.
 ```
 
 `recent` covers the last 30 days. Cakes without taps are left out. The counts are read by listing `orders/`, which is fine for tens of thousands of taps; beyond that, monthly summary files would be needed.
+
+## GET /categories/suggest
+
+Shows which folder and link a display name gives, before anything is saved (FR-43). Admins and super admins.
+
+```
+GET /categories/suggest?name=Eggless%20%2F%20Jain%20%7C%20Kids&current=eggless-cakes
+```
+
+`current` is the folder being renamed, if any, so a category with a numbered folder (`category-3`) keeps it when renamed to another non-Latin name.
+
+Response `200`:
+
+```json
+{ "name": "Eggless / Jain | Kids", "folder": "eggless-jain-kids", "exists": false, "photos": 0, "title": "Eggless / Jain | Kids" }
+```
+
+When `exists` is true, the folder already holds `photos` photos under the display name `title`, so saving would merge. `400` with the reason when the name is not allowed, for example `{ "error": "Category names may use letters, digits, spaces and / | & - ' ( ) , . only" }`.
+
+## PUT /categories
+
+Names, renames or merges a category (FR-43 to FR-45). Admins and super admins.
+
+Request: `{ "folder": "wedding-cake", "name": "Wedding & Anniversary", "merge": false }`
+
+| Response | Meaning |
+|---|---|
+| `200 { status: "saved", folder, name }` | Only the wording changed; the folder is the same. Visible in about 30 seconds |
+| `202 { status: "renaming", from, folder, name, photos }` | The folder changes. The move is queued for the catalogue builder and usually finishes within seconds to a minute |
+| `409 { error, merge: { into, intoName, photos, existing } }` | The new folder already holds photos. Send again with `"merge": true` to merge |
+| `409 { error }` | Another rename is running, or photos with the same id exist in both categories |
+| `400`, `404` | Bad name, or no such category |
+
+During a move, `POST /upload-url`, `PUT` and `PATCH /photos/meta` and `DELETE /photos` for the two categories return `409` with "This category is being renamed. Please try again in a minute."
+
+After a rename, `catalogue.json` has the category under its new `name` with a `title`, and `redirects` maps old folders to new ones, for example `{ "wedding-cake": "wedding-and-anniversary" }`. Cake codes and `/cake/<code>/` pages do not change.

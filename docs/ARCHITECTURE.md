@@ -123,3 +123,18 @@ Fonts are chosen from a fixed list of web-safe stacks in `config.js`, so no font
 
 - **Sold out** (FR-41) is a field in the photo's details file (`meta/`). The catalogue builder copies it into `catalogue.json` and the cake page. The public site hides the Order button for sold-out cakes. The admin toggle uses `PATCH /photos/meta`, which changes only that field on the server.
 - **Order taps** (FR-42) go through the `orders` Lambda. `POST /order-tap` is the only public, unauthenticated API route. It is rate-limited on API Gateway, accepts only codes listed in `data/codes.json` (cached for a minute), and stores one empty object per tap under `orders/`, which is not readable from the web. One object per tap means simultaneous taps never overwrite each other, so no database is needed (NFR-10). `GET /order-stats` lists and counts them for admins. Taps expire after 400 days. Cost is about 1 rupee per 2,500 taps.
+
+## Category names and renames
+
+A category has a display name (shown everywhere, may contain `/` and `|`) and a folder (used in S3 keys and links), made from the name by `src/shared/categories.js`. The rules live only on the server; the admin console asks `GET /categories/suggest` for the resulting link while the admin types.
+
+`data/categories.json` (private) holds display names, old-folder redirects and at most one waiting rename. It is changed only by the `photos` Lambda (names, queuing a rename) and the catalogue builder (doing it).
+
+A rename that changes the folder runs in four steps:
+
+1. `PUT /categories` writes the rename as `pending` and sends a message to the catalogue queue. From now on, uploads and photo changes in both categories are refused.
+2. The catalogue builder, which never runs twice at once, sees `pending` before it lists the bucket. It copies every file under `originals/`, `thumbs/`, `display/`, `share/` and `meta/` to the new folder, then deletes the old ones. If it fails half-way, the next run copies again; nothing is deleted before every copy worked.
+3. It moves the photos' entries in `data/codes.json` to the new folder, so codes and cake pages stay the same, and keeps each photo's first upload time there, because a copied object gets a new date. It saves the new name and the redirect, clears `pending`, and saves both files before doing anything else.
+4. The normal rebuild follows: `catalogue.json` gets the new `name`, its `title` and the `redirects`, and cake pages are rewritten with the new back link.
+
+Redirects are kept forever and shortened (a→b then b→c gives a→c). A folder that holds photos again wins over a redirect. The public site follows a redirect when an old `#folder` link is opened and replaces the address without adding a history entry. Moved files stay recoverable through S3 versioning for 30 days.

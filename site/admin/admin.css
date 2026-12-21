@@ -234,3 +234,8 @@ textarea {
 /* Character counter under description boxes. */
 .char-count { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--color-muted); text-align: right; }
 .char-count.near { color: #8a1c12; font-weight: 600; }
+
+/* Link preview under category name boxes (FR-43). */
+.link-preview { min-height: 1.2em; font-weight: 600; word-break: break-all; }
+.link-preview.bad { color: #8a1c12; }
+.photo-filters #rename-start { margin: 0; }

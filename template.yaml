@@ -469,9 +469,9 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
     Type: AWS::SQS::Queue
     Properties:
       QueueName: !Sub 'glazed-${CustomerName}-catalogue'
-      # AWS advises at least six times the function timeout (120 s), so a message is not
+      # AWS advises at least six times the function timeout (300 s), so a message is not
       # delivered again while the first run is still working.
-      VisibilityTimeout: 720
+      VisibilityTimeout: 1800
       MessageRetentionPeriod: 86400
       # Rebuilds are safe to repeat. The count is high because with reserved concurrency of 1,
       # Lambda throttling during a busy period also counts as a delivery attempt.
@@ -529,6 +529,17 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: s3:PutObject
               Resource: !Sub '${SiteBucket.Arn}/originals/*'
+            # Refuses uploads into a category that is being renamed (FR-44).
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/data/categories.json'
+            # Lets a missing categories.json read as "not found" instead of "access denied".
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+              Condition:
+                StringEquals:
+                  s3:prefix: data/categories.json
       Events:
         Upload:
           Type: HttpApi
@@ -537,7 +548,7 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             Method: POST
             Path: /upload-url
 
-  # GET and DELETE /photos: lists photos and deletes an original with its generated images.
+  # Photos and categories for admins: list, delete, details, sold out, category names and renames.
   PhotosFunction:
     Type: AWS::Serverless::Function
     DependsOn: PhotosLogGroup
@@ -560,7 +571,30 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
               Resource: !Sub '${SiteBucket.Arn}/meta/*'
+            # Category names and waiting renames (FR-43 to FR-45). The files are moved by the builder.
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${SiteBucket.Arn}/data/categories.json'
+            # Starts a rebuild after a rename or a new name.
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt CatalogueQueue.Arn
+      Environment:
+        Variables:
+          CATALOGUE_QUEUE_URL: !Ref CatalogueQueue
       Events:
+        Suggest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: GET
+            Path: /categories/suggest
+        Rename:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: PUT
+            Path: /categories
         SetSoldOut:
           Type: HttpApi
           Properties:
@@ -595,7 +629,8 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
       Handler: functions/build-catalogue/index.handler
       # Image resizing needs more memory and time than the API functions.
       MemorySize: 1024
-      Timeout: 120
+      # 300 s so a category with hundreds of photos can be moved in one run (FR-44).
+      Timeout: 300
       # One run at a time, so two rebuilds can never overwrite each other's catalogue.json (FR-23).
       ReservedConcurrentExecutions: 1
       Environment:
@@ -612,6 +647,19 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: s3:GetObject
               Resource: !Sub '${SiteBucket.Arn}/originals/*'
+            # A category rename copies and deletes every file of its photos (FR-44).
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+              Resource:
+                - !Sub '${SiteBucket.Arn}/originals/*'
+                - !Sub '${SiteBucket.Arn}/thumbs/*'
+                - !Sub '${SiteBucket.Arn}/display/*'
+                - !Sub '${SiteBucket.Arn}/share/*'
+                - !Sub '${SiteBucket.Arn}/meta/*'
+            # Category names, redirects and the waiting rename (FR-43 to FR-45).
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${SiteBucket.Arn}/data/categories.json'
             # The private code list, written only by this function (FR-37).
             - Effect: Allow
               Action: [s3:GetObject, s3:PutObject]
