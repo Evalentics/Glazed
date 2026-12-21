@@ -32,7 +32,7 @@ Errors are JSON: `{ "error": "<message>" }`. Messages are safe to show to the us
 | `PUT /photos/meta`, `PATCH /photos/meta` | yes | yes | 403 |
 | `GET /order-stats` | yes | yes | 403 |
 | `POST /order-tap` | public, no sign-in | | |
-| `GET /categories`, `GET /categories/suggest`, `PUT /categories`, `POST /categories/nest` | yes | yes | 403 |
+| `GET /categories`, `GET /categories/suggest`, `PUT /categories`, `POST /categories/nest`, `PUT /categories/priority` | yes | yes | 403 |
 | `POST /parents`, `PUT /parents`, `DELETE /parents` | yes | yes | 403 |
 | `GET /branding`, `PUT /branding`, `POST /branding/asset-url` | 403 | yes | 403 |
 | `GET /users`, `POST /users`, `PATCH /users`, `DELETE /users` | 403 | yes | 403 |
@@ -368,6 +368,30 @@ Request: `{ "folder": "wedding-cake", "name": "Wedding & Anniversary", "parent":
 During a move, `POST /upload-url`, `PUT` and `PATCH /photos/meta` and `DELETE /photos` for the two categories return `409` with "This category is being renamed. Please try again in a minute."
 
 After a rename, `catalogue.json` has the category under its new `name` with a `title`, and `redirects` maps old folders to new ones, for example `{ "wedding-cake": "wedding-and-anniversary" }`. Cake codes and `/cake/<code>/` pages do not change.
+
+## PUT /categories/priority
+
+Sets the priority of a category or parent on the home page, or of a subcategory on its parent's page (FR-53, FR-54). Admins and super admins.
+
+Request examples:
+
+```json
+{ "target": "new-year-cakes", "level": 1, "from": "12-15", "until": "01-05", "yearly": true }
+{ "target": "christmas-cakes", "level": 2, "from": "2026-12-01", "until": "2026-12-26" }
+{ "target": "birthday-cakes", "level": 3 }
+{ "target": "birthday-cakes", "level": 5 }
+```
+
+| Field | Rule |
+|---|---|
+| `target` | a category's folder (with photos) or a parent's link |
+| `level` | 1 to 5; 1 is shown first; 5 is normal and removes the priority |
+| `from`, `until` | optional; both days are included. Fixed: `YYYY-MM-DD`, either one alone is allowed. Yearly: `MM-DD`, both needed; `from` later than `until` crosses New Year |
+| `yearly` | `true` for a period that repeats every year |
+
+Response `200 { status: "saved", target, priority }` (`priority` is `null` for normal). `400` for a bad level or date, or an end before the start; `404` when the target has no photos and is not a parent; `409` while photos are moving.
+
+`GET /categories` returns `priority` (or `null`) for every category and parent, and `catalogue.json` has `priority` on each category and parent that has one. The public site decides whether a period applies from today's date in the shop's time zone (`timeZone` in `config.js`).
 
 ## POST /categories/nest
 

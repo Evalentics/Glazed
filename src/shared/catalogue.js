@@ -38,7 +38,9 @@ function planSync(originals, thumbKeys, displayKeys, metaKeys = [], shareKeys = 
 // both are optional.
 // parentOf maps a subcategory's folder to its parent's link (FR-46); the builder adds the parent
 // list itself afterwards.
-function buildCatalogue(photos, generatedAt, names = {}, redirects = {}, parentOf = {}) {
+// priority maps folders to { level, from?, until?, yearly? } (FR-53); the public site sorts by it,
+// because whether a period applies depends on the visitor's day.
+function buildCatalogue(photos, generatedAt, names = {}, redirects = {}, parentOf = {}, priority = {}) {
   const byCategory = new Map();
   for (const p of photos) {
     if (!byCategory.has(p.category)) byCategory.set(p.category, []);
@@ -53,6 +55,7 @@ function buildCatalogue(photos, generatedAt, names = {}, redirects = {}, parentO
       name,
       ...(names[name] ? { title: names[name] } : {}),
       ...(parentOf[name] ? { parent: parentOf[name] } : {}),
+      ...(priority[name] ? { priority: priority[name] } : {}),
       count: list.length,
       photos: list.map((p) => {
         const entry = {

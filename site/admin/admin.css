@@ -274,3 +274,12 @@ textarea {
   visibility: hidden; opacity: 0; transition: opacity 0.15s;
 }
 .build-info:hover .build-tooltip, .build-info-button:focus + .build-tooltip { visibility: visible; opacity: 1; }
+/* Priority: home page order list and badges in the Categories tab (FR-53, FR-54). */
+.home-order { border: 1px solid #eee3d3; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; background: #fffdf9; }
+.home-order h2 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+.home-order-list { margin: 0.5rem 0 0; padding-left: 1.6rem; }
+.home-order-list li { margin: 0.2rem 0; }
+.priority-badge { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #efe6d8; color: var(--color-text); }
+.priority-badge.active { background: var(--color-primary); color: var(--color-background); }
+#priority-yearly-days fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 0.4rem; align-items: center; }
+#priority-yearly-days legend { font-weight: 600; margin-bottom: 0.25rem; }

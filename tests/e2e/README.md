@@ -42,6 +42,7 @@ aws cognito-idp admin-delete-user --user-pool-id us-east-1_IyN4o5JaC --username 
 | `category-rename.js` | Category names, rename, merge, redirects | admin email, password |
 | `subcategories.js` | Parents, subcategories, parent pages, nest, parent rename and removal, moving between parents; cleans `data/categories.json` | admin email, password |
 | `bulk-import.js` | Photo shrinking, Import zip review, CSV details, results with codes, duplicates, non-UTF-8 CSV, template; cleans `data/categories.json`. Needs `scripts/lib/zipwriter.js`; set `GLAZED_ZIPWRITER` to its full path when the script is copied elsewhere | admin email, password |
+| `category-priority.js` | Priority dialog, home page order list, public home and parent page order, fixed and yearly periods, validation, priorities kept through rename and parent removal; cleans `data/categories.json`. Set `GLAZED_REPO` to the repo when the script is copied elsewhere | admin email, password |
 | `rename-guard.js` | Changes refused while a category moves; restores `data/categories.json` | admin email, password |
 | `timing.js` | Time from upload to the photo in `catalogue.json` | none |
 

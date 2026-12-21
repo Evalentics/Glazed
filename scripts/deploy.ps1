@@ -69,6 +69,8 @@ $stackPart = [ordered]@{
   userPoolId = $out.UserPoolId
   clientId   = $out.UserPoolClientId
   apiUrl     = $out.ApiUrl
+  # The shop's time zone, so category priority periods start at its midnight (FR-53).
+  timeZone   = $(if ($s.timeZone) { $s.timeZone } else { 'Asia/Kolkata' })
   build      = [ordered]@{
     version    = "$version".Trim()
     commit     = "$commit".Trim()

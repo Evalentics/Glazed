@@ -160,3 +160,12 @@ Both run in the admin console's browser; the server only sees normal uploads (FR
 - **Plan** (`planImport`): folders become parents and categories by name; existing ones are matched, never renamed. New folders get their links from `GET /categories/suggest` (with `parentName` for parents that do not exist yet), so the browser never makes folder names itself. Duplicates come from `GET /photos?names=1` for each existing category.
 - **Import** (`site/admin/admin-import.js`): new parents are created first (`POST /parents`). Then 3 photos at a time are unpacked, shrunk, uploaded with a presigned POST and given their details. A new category is named and put under its parent (`PUT /categories`) as soon as it holds its first photo. Afterwards the console polls `catalogue.json` for the cake codes and offers the results CSV.
 - **Why in the browser:** a server-side import would need the whole zip in S3, a Lambda with enough memory and time for 2 GB, and a job status API. In the browser, each photo goes through the same tested path as a normal upload, and the shop's own computer does the shrinking.
+
+## Category priority
+
+Admins give a category or parent a priority from 1 (first) to 5 (normal), optionally for a fixed or yearly period (FR-53, FR-54).
+
+- **Stored** in `data/categories.json` as `priority: { "<folder or link>": { level, from?, until?, yearly? } }`. Normal (5) is stored as nothing. The `categories` Lambda checks values with `cleanPriority` and moves them with their category on every rename, move, merge or parent removal, as part of the same waiting change.
+- **Published** by the catalogue builder on each category and parent in `catalogue.json`.
+- **Sorted in the browser** by `site/priority.js`, which both the public site and the admin console load. It works out today's date in the shop's time zone (`timeZone` in `config.js`, from the customer file, default Asia/Kolkata), checks each period, and sorts priority 1 to 4 first and the rest A to Z.
+- **Why in the browser:** a period must start at midnight. If the builder sorted the cards, it would need a scheduled job every night and a rebuild at each boundary. In the browser the order is always right for today, with no job and no cost. The catalogue does not change when a period starts or ends.

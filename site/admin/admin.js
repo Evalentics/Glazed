@@ -833,6 +833,142 @@
     return b;
   }
 
+  // ---------- Priority (FR-53, FR-54) ----------
+
+  const Prio = window.GlazedPriority;
+  // Today in the shop's time zone, as "2026-12-15".
+  const shopToday = () => Prio.today(cfg.timeZone);
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  // Sorts categories the way visitors see them: priority 1 to 4 first, then A to Z.
+  function byPriority(list) {
+    return Prio.sort(list.map((c) => ({ ...c, title: c.name })), shopToday());
+  }
+
+  // A small label such as "Priority 1 · every year 15 Dec to 5 Jan · active now", or nothing for
+  // normal. Input: priority or null. Returns an element.
+  function priorityBadge(priority) {
+    const span = document.createElement('span');
+    if (!priority) return span;
+    const d = Prio.describe(priority, shopToday());
+    span.className = d.active ? 'priority-badge active' : 'priority-badge';
+    span.textContent = d.text;
+    return span;
+  }
+
+  // Draws the home page order as visitors see it today: parents that show on the site, and
+  // categories without a parent (FR-53).
+  function renderHomeOrder() {
+    const info = state.catInfo;
+    const day = shopToday();
+    const cards = [
+      ...info.parents.filter((p) => info.categories.some((c) => c.parent === p.link)).map((p) => ({ title: p.name, priority: p.priority, parent: true })),
+      ...info.categories.filter((c) => !c.parent || !parentByLink(c.parent)).map((c) => ({ title: c.name, priority: c.priority })),
+    ];
+    const ol = $('home-order');
+    ol.replaceChildren(...Prio.sort(cards, day).map((c) => {
+      const li = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = c.title;
+      const note = document.createElement('span');
+      note.className = 'muted';
+      note.textContent = `${c.parent ? ' (parent)' : ''} · ${Prio.describe(c.priority, day).text}`;
+      li.append(name, note);
+      return li;
+    }));
+    if (cards.length === 0) ol.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: 'No categories with photos yet.' }));
+    const [y, m, d] = day.split('-').map(Number);
+    $('home-order-date').textContent = `Today is ${d} ${MONTH_NAMES[m - 1]} ${y} in shop time.`;
+  }
+
+  // Sets the day and month lists of the yearly period. Inputs: "from" or "until", and "12-15" or null.
+  function setDayMonth(which, md) {
+    const [m, d] = md ? md.split('-') : ['', ''];
+    $(`priority-${which}-month`).value = m;
+    $(`priority-${which}-day`).value = d;
+  }
+
+  // Reads the priority dialog. Returns { level, from?, until?, yearly? } as the API expects.
+  function readPriorityForm() {
+    const level = Number($('priority-level').value);
+    if (level === Prio.NORMAL || !$('priority-period').checked) return { level };
+    if ($('priority-yearly').checked) {
+      const md = (which) => {
+        const m = $(`priority-${which}-month`).value;
+        const d = $(`priority-${which}-day`).value;
+        return m && d ? `${m}-${d}` : null;
+      };
+      return { level, yearly: true, from: md('from'), until: md('until') };
+    }
+    return { level, from: $('priority-from-date').value || null, until: $('priority-until-date').value || null };
+  }
+
+  // Shows the parts of the dialog that apply, and what the choice means today.
+  function syncPriorityForm() {
+    const normal = Number($('priority-level').value) === Prio.NORMAL;
+    $('priority-period-row').hidden = normal;
+    $('priority-dates').hidden = normal || !$('priority-period').checked;
+    const yearly = $('priority-yearly').checked;
+    $('priority-fixed').hidden = yearly;
+    $('priority-yearly-days').hidden = !yearly;
+    const v = readPriorityForm();
+    const complete = v.level === Prio.NORMAL || !$('priority-period').checked || (v.yearly ? v.from && v.until : v.from || v.until);
+    $('priority-preview').textContent = v.level === Prio.NORMAL ? 'Normal: shown A to Z after the categories with priority 1 to 4.'
+      : complete ? Prio.describe(v, shopToday()).text : 'Choose the dates of the period.';
+  }
+
+  // Opens the priority dialog. Inputs: folder or parent link, its name, and its current priority.
+  function openPriority(target, title, current) {
+    state.priorityTarget = target;
+    const p = current || null;
+    $('priority-title').textContent = `Priority of "${title}"`;
+    $('priority-level').value = String(p ? p.level : Prio.NORMAL);
+    $('priority-period').checked = Boolean(p && (p.from || p.until));
+    $('priority-yearly').checked = Boolean(p && p.yearly);
+    $('priority-from-date').value = p && !p.yearly && p.from ? p.from : '';
+    $('priority-until-date').value = p && !p.yearly && p.until ? p.until : '';
+    setDayMonth('from', p && p.yearly ? p.from : null);
+    setDayMonth('until', p && p.yearly ? p.until : null);
+    $('priority-error').hidden = true;
+    syncPriorityForm();
+    $('priority-dialog').showModal();
+    $('priority-level').focus();
+  }
+
+  // Saves a priority. Input: the values to send. Shows errors in the dialog.
+  async function sendPriority(values, button) {
+    button.disabled = true;
+    $('priority-error').hidden = true;
+    try {
+      const res = await api('PUT', '/categories/priority', { target: state.priorityTarget, ...values });
+      await afterChange(res, $('priority-error'), $('priority-dialog'), values.level === Prio.NORMAL ? 'Priority set back to normal.' : 'Priority saved.');
+    } catch (err) {
+      if (err.message !== 'signed out') { $('priority-error').textContent = 'The priority could not be saved. Please try again.'; $('priority-error').hidden = false; }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // Wires up the priority dialog and fills its day and month lists.
+  function setUpPriority() {
+    for (const which of ['from', 'until']) {
+      const day = $(`priority-${which}-day`);
+      const month = $(`priority-${which}-month`);
+      day.append(new Option('Day', ''), ...Array.from({ length: 31 }, (_, i) => new Option(String(i + 1), String(i + 1).padStart(2, '0'))));
+      month.append(new Option('Month', ''), ...MONTH_NAMES.map((m, i) => new Option(m, String(i + 1).padStart(2, '0'))));
+    }
+    for (const id of ['priority-level', 'priority-period', 'priority-yearly', 'priority-from-date', 'priority-until-date', 'priority-from-day', 'priority-from-month', 'priority-until-day', 'priority-until-month']) {
+      $(id).addEventListener('change', syncPriorityForm);
+      $(id).addEventListener('input', syncPriorityForm);
+    }
+    $('priority-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendPriority(readPriorityForm(), e.submitter || $('priority-form').querySelector('button[type="submit"]'));
+    });
+    $('priority-reset').addEventListener('click', (e) => sendPriority({ level: Prio.NORMAL }, e.currentTarget));
+    $('priority-cancel').addEventListener('click', () => $('priority-dialog').close());
+  }
+
   // One row of the categories tab: a category with its photo count and actions.
   function categoryRow(c, top) {
     const li = document.createElement('li');
@@ -844,7 +980,10 @@
     meta.textContent = ` · ${c.photos} photo${c.photos === 1 ? '' : 's'} · /#${c.folder}`;
     const actions = document.createElement('span');
     actions.className = 'tree-actions';
-    actions.append(treeButton('Rename / move', `Rename or move ${c.name}`, () => openRename(c.folder)));
+    actions.append(
+      treeButton('Priority', `Priority of ${c.name}`, () => openPriority(c.folder, c.name, c.priority)),
+      treeButton('Rename / move', `Rename or move ${c.name}`, () => openRename(c.folder)),
+    );
     if (top) {
       actions.append(treeButton('Move into a subcategory', `Make ${c.name} a parent category`, () => openNameDialog(
         `Make "${c.name}" a parent category`,
@@ -854,7 +993,7 @@
         `"${c.name}" is now a parent category.`,
       )));
     }
-    li.append(name, meta, actions);
+    li.append(name, meta, priorityBadge(c.priority), actions);
     return li;
   }
 
@@ -874,10 +1013,11 @@
       const link = document.createElement('span');
       link.className = 'muted';
       link.textContent = ` /#${p.link}`;
-      h.append(link);
+      h.append(link, priorityBadge(p.priority));
       const actions = document.createElement('span');
       actions.className = 'tree-actions';
       actions.append(
+        treeButton('Priority', `Priority of parent ${p.name}`, () => openPriority(p.link, p.name, p.priority)),
         treeButton('Rename', `Rename parent ${p.name}`, () => openNameDialog(
           `Rename "${p.name}"`, 'Its subcategories move with it. Codes and cake pages stay the same, and old links keep working.',
           p.name, () => ({ kind: 'parent', current: p.link }),
@@ -891,7 +1031,8 @@
       head.append(h, actions);
       const ul = document.createElement('ul');
       ul.className = 'tree-list';
-      const children = sorted(info.categories.filter((c) => c.parent === p.link));
+      // In the order visitors see them on the parent's page (FR-54).
+      const children = byPriority(info.categories.filter((c) => c.parent === p.link));
       for (const c of children) ul.append(categoryRow(c, false));
       if (children.length === 0) {
         const li = document.createElement('li');
@@ -914,6 +1055,7 @@
       box.append(h, ul);
       tree.append(box);
     }
+    renderHomeOrder();
     setChanging(Boolean(info.renaming) || state.changing);
   }
 
@@ -1361,6 +1503,7 @@
     setUpUpload();
     setUpDetails();
     setUpRename();
+    setUpPriority();
     window.addEventListener('hashchange', () => { if (!$('console-view').hidden) showTab(); });
     const session = await getSession();
     if (session) await enterConsole(session);

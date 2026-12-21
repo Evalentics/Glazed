@@ -14,6 +14,7 @@
   <script src="/config.js" defer></script>
   <script src="/branding.js" defer></script>
   <script src="/admin/vendor/amazon-cognito-identity.min.js" defer></script>
+  <script src="/priority.js" defer></script>
   <script src="/admin/bulk.js" defer></script>
   <script src="/admin/admin.js" defer></script>
   <script src="/admin/admin-import.js" defer></script>
@@ -176,6 +177,11 @@
             </div>
             <p id="parent-new-preview" class="hint link-preview" aria-live="polite"></p>
           </form>
+          <section class="home-order" aria-labelledby="home-order-title">
+            <h2 id="home-order-title">Home page order today</h2>
+            <p class="hint">Categories with priority 1 to 4 show first, 1 at the top; all others (priority 5, normal) follow A to Z. Use <strong>Priority</strong> on a category or parent below to change it, for a period if you like, for example New Year cakes first from 15 Dec to 5 Jan. Subcategories follow the same rule on their parent's page. <span id="home-order-date"></span></p>
+            <ol id="home-order" class="home-order-list"></ol>
+          </section>
           <p id="categories-busy" class="muted" role="status" hidden>Photos are moving. Category changes wait until it is done.</p>
           <p id="categories-error" class="message" role="alert" hidden></p>
           <div id="category-tree" class="category-tree"></div>
@@ -280,6 +286,49 @@
           </div>
         </section>
       </div>
+
+      <!-- Priority of a category or parent on the home page or its parent's page (FR-53, FR-54). -->
+      <dialog id="priority-dialog" class="details-dialog" aria-labelledby="priority-title">
+        <form id="priority-form" novalidate>
+          <h2 id="priority-title">Priority</h2>
+          <label for="priority-level">Priority</label>
+          <select id="priority-level">
+            <option value="1">1 (shown first)</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5 (normal, A to Z)</option>
+          </select>
+          <div id="priority-period-row">
+            <label class="inline"><input id="priority-period" type="checkbox"> Only during a period</label>
+            <div id="priority-dates" hidden>
+              <label class="inline"><input id="priority-yearly" type="checkbox"> Repeat every year (for dates that are the same each year, such as New Year or Christmas)</label>
+              <div id="priority-fixed" class="price-row">
+                <div><label for="priority-from-date">From</label><input id="priority-from-date" type="date"></div>
+                <div><label for="priority-until-date">Until (including)</label><input id="priority-until-date" type="date"></div>
+              </div>
+              <div id="priority-yearly-days" class="price-row" hidden>
+                <fieldset><legend>From</legend>
+                  <label for="priority-from-day" class="visually-hidden">From day</label><select id="priority-from-day"></select>
+                  <label for="priority-from-month" class="visually-hidden">From month</label><select id="priority-from-month"></select>
+                </fieldset>
+                <fieldset><legend>Until (including)</legend>
+                  <label for="priority-until-day" class="visually-hidden">Until day</label><select id="priority-until-day"></select>
+                  <label for="priority-until-month" class="visually-hidden">Until month</label><select id="priority-until-month"></select>
+                </fieldset>
+              </div>
+              <p class="hint">Outside the period the category counts as normal (5) on its own. Dates follow India time.</p>
+            </div>
+          </div>
+          <p id="priority-preview" class="hint link-preview" aria-live="polite"></p>
+          <p id="priority-error" class="message" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="button">Save</button>
+            <button type="button" id="priority-reset" class="button secondary">Reset to normal</button>
+            <button type="button" id="priority-cancel" class="button secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
 
       <!-- Branding editor (super admins) -->
       <div id="tab-branding" data-panel="branding" hidden>

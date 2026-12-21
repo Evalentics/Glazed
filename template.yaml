@@ -732,6 +732,10 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
         Nest:
           Type: HttpApi
           Properties: { ApiId: !Ref AdminApi, Method: POST, Path: /categories/nest }
+        # Priority on the home page and inside a parent (FR-53, FR-54).
+        Priority:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: PUT, Path: /categories/priority }
         CreateParent:
           Type: HttpApi
           Properties: { ApiId: !Ref AdminApi, Method: POST, Path: /parents }

@@ -52,6 +52,8 @@ Without a domain, set `domainName` and `certificateArn` to empty strings. The si
 
 `codePrefix` starts every cake code: `SC` gives `SC-0001`, `SC-0002` and so on. Use 1 to 5 capital letters, usually the shop's initials. Choose it before the first deploy: changing it later gives every cake a new code, and links already sent on WhatsApp stop working.
 
+`timeZone` (optional, default `Asia/Kolkata`) is the shop's time zone, for example `Asia/Dubai`. Category priority periods start and end at midnight in this zone (FR-53).
+
 ## 4. Deploy
 
 ```

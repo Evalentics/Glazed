@@ -96,6 +96,20 @@ Open **Categories** at the top. It shows each parent with its categories, then t
 
 While photos move (up to a minute), the buttons wait and a message says so.
 
+### Priority: which categories show first
+The home page normally shows its cards A to Z. To show some first, for example New Year cakes in December, give them a **priority**:
+
+1. In the **Categories** tab press **Priority** on the category (or on a parent).
+2. Choose **1** (shown first) to **4**. **5** is normal.
+3. Optional: tick **Only during a period** and choose the dates.
+   - Tick **Repeat every year** for dates that are the same each year, such as New Year (15 Dec to 5 Jan) or Valentine's Day (1 to 14 Feb). You choose day and month once; it repeats.
+   - Leave it unticked for festivals that move, such as Diwali or Holi, and choose the dates with their year.
+4. Press **Save**. The website shows the new order within about 30 seconds.
+
+Cards with priority 1 come first, then 2, 3 and 4; all others follow A to Z. Outside its period a category goes back to its normal place by itself, at midnight India time. **Reset to normal** removes a priority.
+
+At the top of the Categories tab, **Home page order today** shows the order visitors see now. Categories inside a parent follow the same rule on the parent's page.
+
 ### Renaming
 1. In the Categories tab press **Rename / move** on the category. Or, in the photo list, choose the category in the category filter and press **Rename category**.
 2. Type the new name and press **Save**.
