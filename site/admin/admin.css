@@ -47,21 +47,9 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 legend { font-weight: 600; margin-bottom: 0.25rem; }
 .hint { color: var(--color-muted); font-size: 0.85rem; margin: 0.25rem 0 0; }
 
-.button {
-  display: inline-block;
-  margin-top: 1rem;
-  padding: 0.6rem 1.2rem;
-  font: inherit;
-  font-weight: 600;
-  color: var(--color-background);
-  background: var(--color-primary);
-  border: 2px solid var(--color-primary);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.button:hover { filter: brightness(1.15); }
-.button:disabled { opacity: 0.6; cursor: wait; }
-.button.secondary { color: var(--color-primary); background: transparent; margin-top: 0; }
+/* The base .button look is in /styles.css, shared with the public site. */
+.button { margin-top: 1rem; }
+.button.secondary { margin-top: 0; }
 .button.danger { color: #fff; background: #a3261b; border-color: #a3261b; }
 .account .button { padding: 0.35rem 0.8rem; }
 
@@ -225,3 +213,17 @@ textarea {
 .details-dialog input, .details-dialog textarea { max-width: none; }
 .details-thumb { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; background: #f4f1ec; }
 .price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+
+/* Code search and category filter above the photo list (FR-37). */
+.photo-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.photo-filters input[type="search"] {
+  width: 260px;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  color: var(--color-text);
+  background: #fff;
+  border: 1px solid #b9a58d;
+  border-radius: 6px;
+}
+.photo-filters select { width: auto; }
+.admin-photos .photo-code { font-weight: 600; letter-spacing: 0.03em; }

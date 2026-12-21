@@ -8,11 +8,14 @@ const config = require('./config');
 // Inputs: originals [{ category, id, key }], and the existing thumb, display and details keys (arrays).
 // Returns { toProcess: originals missing a thumb or display image, orphans: generated or details
 // files whose original is gone }.
-function planSync(originals, thumbKeys, displayKeys, metaKeys = []) {
+// shareKeys are the link-preview JPEGs (FR-38); a photo without one is processed again.
+function planSync(originals, thumbKeys, displayKeys, metaKeys = [], shareKeys = null) {
   const thumbSet = new Set(thumbKeys);
   const displaySet = new Set(displayKeys);
+  const shareSet = shareKeys ? new Set(shareKeys) : null;
   const toProcess = originals.filter(
     (o) => !thumbSet.has(keys.thumbKey(o.category, o.id)) || !displaySet.has(keys.displayKey(o.category, o.id))
+      || (shareSet && !shareSet.has(keys.shareKey(o.category, o.id)))
   );
 
   const known = new Set(originals.map((o) => `${o.category}/${o.id}`));
@@ -21,6 +24,7 @@ function planSync(originals, thumbKeys, displayKeys, metaKeys = []) {
     ...thumbKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.thumbs))),
     ...displayKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.display))),
     ...metaKeys.filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.meta, 'json'))),
+    ...(shareKeys || []).filter((k) => !hasOriginal(keys.parseDerivedKey(k, config.prefixes.share, 'jpg'))),
   ];
   return { toProcess, orphans };
 }
@@ -47,6 +51,7 @@ function buildCatalogue(photos, generatedAt) {
       photos: list.map((p) => {
         const entry = {
           id: p.id,
+          ...(p.code ? { code: p.code } : {}),
           thumb: keys.thumbKey(name, p.id),
           display: keys.displayKey(name, p.id),
           uploadedAt: p.uploadedAt,

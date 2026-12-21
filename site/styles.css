@@ -162,8 +162,49 @@ a { color: var(--color-primary); }
 .thumb-info p { margin: 0; line-height: 1.3; }
 .thumb-name { font-weight: 600; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thumb-price { color: var(--color-primary); font-weight: 600; font-size: 0.9rem; }
+.thumb-code { color: var(--color-muted); font-size: 0.8rem; letter-spacing: 0.03em; }
 
-.lightbox button {
+/* Buttons, shared by the public site, the cake pages and the admin console. */
+.button {
+  display: inline-block;
+  padding: 0.6rem 1.2rem;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  color: var(--color-background);
+  background: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.button:hover { filter: brightness(1.15); }
+.button:disabled { opacity: 0.6; cursor: wait; }
+.button.secondary { color: var(--color-primary); background: transparent; }
+/* A WhatsApp-style green, so customers recognise it, dark enough for white text (about 5.4:1). */
+.button.order-button { color: #fff; background: #0f7a41; border-color: #0f7a41; }
+
+/* Order and Share buttons under a cake in the lightbox (FR-39, FR-40). The figure ignores clicks
+   so clicks on the dark area close the dialog; these buttons take them back. */
+.lightbox-code { opacity: 0.8; font-size: 0.85rem; }
+.lightbox-actions { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0.6rem 0 0.2rem; }
+.lightbox-actions .button.secondary { color: #fff; border-color: rgba(255, 255, 255, 0.7); }
+.lightbox-actions .share-status { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
+.lightbox-actions .share-status:empty { display: none; }
+
+/* A cake's own page, /cake/<code>/ (FR-38). */
+.cake { display: grid; gap: 1.5rem; margin-top: 0.5rem; }
+@media (min-width: 800px) { .cake { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.cake-photo { display: block; width: 100%; max-height: 80vh; object-fit: contain; border-radius: var(--radius); background: color-mix(in srgb, var(--color-secondary) 20%, #fff); }
+.cake-info h1 { margin-bottom: 0.5rem; }
+.cake-info p { margin: 0.4rem 0; }
+.cake-price { font-size: 1.3rem; font-weight: 600; color: var(--color-primary); }
+.cake-code { color: var(--color-muted); }
+.cake-description { white-space: pre-line; }
+.cake-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+/* The round close and arrow buttons are direct children of the dialog; the cake buttons are not. */
+.lightbox > button {
   position: absolute;
   border: 0;
   border-radius: 50%;
@@ -175,8 +216,8 @@ a { color: var(--color-primary); }
   background: rgba(255, 255, 255, 0.15);
   cursor: pointer;
 }
-.lightbox button:hover { background: rgba(255, 255, 255, 0.3); }
-.lightbox button:focus-visible { outline-color: #fff; }
+.lightbox > button:hover { background: rgba(255, 255, 255, 0.3); }
+.lightbox button:focus-visible, .lightbox a:focus-visible { outline-color: #fff; }
 .lightbox-close { top: 1rem; right: 1rem; }
 .lightbox-nav { top: 50%; transform: translateY(-50%); }
 .lightbox-nav.prev { left: 1rem; }

@@ -34,6 +34,8 @@ if ($LASTEXITCODE -ne 0) { throw "AWS session expired. Run: aws sso login --prof
 if (-not $SiteOnly) {
   Write-Host "Building and deploying stack $stack..."
   $overrides = @("CustomerName=$($s.customerName)", "CustomerAdminEmail=$($s.customerAdminEmail)")
+  # Start of every cake code, for example RB-0001 (FR-37). Set it once and never change it.
+  if ($s.codePrefix) { $overrides += "CodePrefix=$($s.codePrefix)" }
   if ($s.superAdminEmail) { $overrides += "SuperAdminEmail=$($s.superAdminEmail)" }
   if ($s.domainName) { $overrides += "DomainName=$($s.domainName)", "CertificateArn=$($s.certificateArn)" }
 

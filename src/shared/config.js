@@ -67,10 +67,20 @@ module.exports = {
     priceMax: 1000000,
   },
 
-  // Generated image widths in pixels, both WebP (FR-21).
+  // Generated image widths in pixels. Thumbs and display images are WebP (FR-21). The share image
+  // is a small JPEG for link previews in WhatsApp and other apps, which do not all show WebP (FR-38).
   images: {
     thumbWidth: 400,
     displayWidth: 1600,
+    shareWidth: 600,
+  },
+
+  // Cake codes such as RB-0012 (FR-37). The prefix is set per customer stack (CodePrefix).
+  // The code list is private and written only by the catalogue builder, which never runs twice at once.
+  codes: {
+    digits: 4,
+    prefixPattern: /^[A-Z]{1,5}$/,
+    file: 'data/codes.json',
   },
 
   // S3 key prefixes. Layout is described in REQUIREMENTS.md section 7.
@@ -82,6 +92,10 @@ module.exports = {
     // One small JSON file per photo with its name, description and price. Not readable from the web;
     // the catalogue builder copies the details into catalogue.json.
     meta: 'meta/',
+    // Small JPEG per photo for link previews (FR-38).
+    share: 'share/',
+    // One static page per cake, served at /cake/<code>/ (FR-38).
+    cakePages: 'site/cake/',
   },
 
   // Files written by the app. They sit under site/ so CloudFront serves them from the site origin.

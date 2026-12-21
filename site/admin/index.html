@@ -101,8 +101,12 @@
         <section class="panel" aria-labelledby="photos-title">
           <div class="panel-head">
             <h2 id="photos-title">Photos</h2>
-            <label for="filter-category" class="visually-hidden">Show category</label>
-            <select id="filter-category"></select>
+            <div class="photo-filters">
+              <label for="photo-search" class="visually-hidden">Find by code or name</label>
+              <input id="photo-search" type="search" placeholder="Find by code or name, e.g. RB-0012" autocomplete="off">
+              <label for="filter-category" class="visually-hidden">Show category</label>
+              <select id="filter-category"></select>
+            </div>
           </div>
           <p id="photos-empty" class="muted" hidden>No photos yet.</p>
           <ul id="photo-list" class="admin-photos"></ul>

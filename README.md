@@ -46,6 +46,7 @@ Each customer has a settings file in `customers/`, for example `customers/raasa-
 | `customerAdminEmail` | Shop owner, put in the `admins` group on first deploy |
 | `superAdminEmail` | Product owner, put in `superadmins` on first deploy |
 | `domainName`, `certificateArn` | Optional custom domain and its ACM certificate (us-east-1) |
+| `codePrefix` | Start of every cake code, 1 to 5 capital letters, for example `RB` gives `RB-0001`. Set it before the first deploy and never change it |
 | `awsProfile`, `region` | Where to deploy |
 
 Deploy the stack and the site:
@@ -83,7 +84,8 @@ Cognito's built-in email allows about 50 messages a day, which is enough for a f
 3. Drag photos onto the box or choose them. JPEG, PNG or WebP, up to 10 MB each. Each photo appears as a card with a preview, where you can add an optional cake name, price, price note and description, or remove the photo. Press **Upload** to send them all; each card shows its own progress and any error. A bad price stops the upload before anything is sent.
 4. The console says when the photos are live, usually within 30 seconds.
 5. To add a cake name, description or price, press **Edit details** on a photo. All fields are optional; the price is in whole rupees with an optional note such as "per kg". Visitors see the name and price under the photo and the full details when they open it, within about 30 seconds.
-6. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
+6. Every cake gets a code such as `RB-0012` once it is live. Use the search box above the photo list to find a photo by code or name, for example when an order arrives on WhatsApp.
+7. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
 
 Photos can also be uploaded in the S3 console to `originals/<category>/<id>.<ext>` (id: 6 to 40 lowercase letters or digits). Files that do not follow this pattern are ignored.
 

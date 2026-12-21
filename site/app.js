@@ -105,12 +105,14 @@
       button.addEventListener('click', () => openLightbox(i, button));
       const item = document.createElement('li');
       item.append(button);
-      // Name and price under the thumbnail (FR-35). Photos without details look as before.
-      if (photo.name || priceText(photo)) {
+      // Name, price (FR-35) and code (FR-37) under the thumbnail, so customers can quote the code
+      // on the phone. Only filled fields are shown.
+      if (photo.name || priceText(photo) || photo.code) {
         const info = document.createElement('div');
         info.className = 'thumb-info';
         addText(info, 'p', 'thumb-name', photo.name);
         addText(info, 'p', 'thumb-price', priceText(photo));
+        addText(info, 'p', 'thumb-code', photo.code);
         item.append(info);
       }
       grid.append(item);
@@ -154,12 +156,47 @@
     addText(caption, 'p', 'lightbox-name', photo.name);
     addText(caption, 'p', 'lightbox-price', priceText(photo));
     addText(caption, 'p', 'lightbox-description', photo.description);
+    if (photo.code) addText(caption, 'p', 'lightbox-code', `Code: ${photo.code}`);
+    if (photo.code) caption.append(cakeActions(photo));
     addText(caption, 'p', 'lightbox-count', `${state.index + 1} of ${photos.length}`);
 
     const single = photos.length === 1;
     $('lightbox-prev').hidden = single;
     $('lightbox-next').hidden = single;
     if (!single) new Image().src = imageUrl(photos[(state.index + 1) % photos.length].display);
+  }
+
+  // Builds the Order on WhatsApp and Share buttons for one cake (FR-39, FR-40). The order button
+  // only appears when the shop has a WhatsApp number in its branding. Returns the element.
+  function cakeActions(photo) {
+    const O = window.GlazedOrder;
+    const box = document.createElement('div');
+    box.className = 'lightbox-actions';
+    if (!O) return box;
+    const url = O.cakeUrl(location.origin, photo.code);
+    const link = O.orderLink(state.whatsapp, O.orderMessage(state.siteName, photo, url));
+    if (link) {
+      const a = document.createElement('a');
+      a.className = 'button order-button';
+      a.href = link;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'Order on WhatsApp';
+      box.append(a);
+    }
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'button secondary';
+    share.textContent = 'Share';
+    const status = document.createElement('p');
+    status.className = 'share-status';
+    status.setAttribute('role', 'status');
+    share.addEventListener('click', async () => {
+      const title = photo.name || `Cake ${photo.code}`;
+      status.textContent = O.shareStatus(await O.share({ title, text: `${title} from ${state.siteName}`, url }));
+    });
+    box.append(share, status);
+    return box;
   }
 
   // Opens the lightbox at photo i. Input: index and the thumbnail button, so focus can return to it.
@@ -208,6 +245,7 @@
     try {
       const [b, categories] = await Promise.all([branding, loadCategories()]);
       if (b && b.businessName) state.siteName = b.businessName;
+      state.whatsapp = b && b.contact ? b.contact.whatsapp : '';
       state.categories = categories;
     } catch (err) {
       console.error(err);

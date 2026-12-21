@@ -117,6 +117,8 @@ Response `200`:
 
 `thumbUrl` is relative to the site. It returns 403 until the catalogue builder has made the thumbnail.
 
+Cake codes (FR-37) are not returned here. They are given by the catalogue builder and published in `catalogue.json` as `code`, for example `"code": "RB-0012"`. The admin console reads them from there. Each cake's page is `/cake/<code>/` (FR-38). There is no API for codes; they cannot be set or changed by hand.
+
 Errors: `400` when `category` breaks the naming rule.
 
 ## DELETE /photos

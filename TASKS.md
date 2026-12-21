@@ -64,3 +64,13 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Public site: name and price in the grid, full details in the lightbox, name as alt text
 - [x] Live end-to-end check (25/25) and docs
 - [x] Enter details while uploading: review cards with preview, Upload button, details saved after each upload (live check 18/18)
+
+## M8 Cake codes and WhatsApp orders
+- [x] Code rules (`src/shared/codes.js`), cake page (`src/shared/cakepage.js`), order message (`site/order.js`), unit tests
+- [x] Catalogue builder: codes in `data/codes.json`, share JPEGs, `/cake/<code>/` pages, cache clear
+- [x] Stack: `CodePrefix` parameter, IAM, `share/*` on CloudFront and in the bucket policy
+- [x] Public site: code in grid and lightbox, Order on WhatsApp, Share, cake page script
+- [x] Admin console: code on each photo, search by code or name, code shown after upload
+- [x] Shop WhatsApp number in Raasa Bake branding (`+919356226488`)
+- [x] Deploy and live end-to-end check (22/22 incl. Share copy fallback)
+- [x] Docs

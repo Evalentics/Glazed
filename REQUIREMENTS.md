@@ -99,6 +99,12 @@ Initial users:
 - FR-35: The public category grid shows the name and price under each thumbnail, and the lightbox shows name, price and description. Prices use Indian grouping, for example "₹1,25,000". Photos without details look as before.
 - FR-36: A photo's name is used as its alt text when it has one. Deleting a photo deletes its details. Changed details appear on the public site within about 30 seconds, through the same catalogue rebuild as uploads.
 
+### 5.7 Cake codes and WhatsApp orders
+- FR-37: Every cake (photo) gets a unique code made of the customer's prefix and a number, for example `RB-0012`. The prefix is set once per stack (`CodePrefix`, 1 to 5 capital letters). Codes are assigned automatically, oldest photo first, by the catalogue builder only, so two photos can never share a code. A code never changes and is never reused after its photo is deleted. Codes are shown under each thumbnail, in the lightbox, on the cake's page and in the admin console, where admins can find a photo by code or name.
+- FR-38: Every cake has its own page at `/cake/<code>/` with its photo, name, price, code and description, and Open Graph tags (title, description and a 600 px JPEG preview image) so WhatsApp and other apps show the cake when the link is shared. Pages are written, updated and deleted with the catalogue. Colours, logo and the order button come from `branding.json` in the browser.
+- FR-39: Visitors can tap "Order on WhatsApp" in the lightbox or on the cake page. It opens a chat with the shop's WhatsApp number from `branding.json` (per customer, editable by the super admin), with a message naming the cake, its code and its link. The price is not included. Without a WhatsApp number the button is hidden.
+- FR-40: Visitors can share a cake's link with the phone's share menu, or copy it where there is none.
+
 ## 6. Non-Functional Requirements
 
 - NFR-1 Performance: The home page loads in under 2 seconds on a 4G connection. Thumbnails are at most 60 KB each on average.
@@ -258,6 +264,7 @@ glazed/
 | M5b Branding and users | `branding` and `users` Lambdas, super admin UI, themed public site | FR-25 to FR-33 verified. Admin gets 403 on branding and user APIs |
 | M6 Hardening and docs | Security headers, README, deploy script | NFR-3 checklist passes. A new developer can deploy from the README |
 | M7 Cake details | Name, description and price per photo: API, catalogue, admin form, public grid and lightbox | FR-34 to FR-36 verified on the live stack |
+| M8 Codes and WhatsApp orders | Cake codes, cake pages with link previews, Order on WhatsApp, Share, code search | FR-37 to FR-40 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.

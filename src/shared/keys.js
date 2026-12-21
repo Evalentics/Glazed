@@ -45,9 +45,19 @@ function originalKey(category, id, ext) {
   return `${config.prefixes.originals}${category}/${id}.${ext}`;
 }
 
+// Builds the key of a photo's link-preview JPEG. Input: category and id. Returns the S3 key.
+function shareKey(category, id) {
+  return `${config.prefixes.share}${category}/${id}.jpg`;
+}
+
+// Builds the key of a cake's page. Input: cake code such as RB-0012. Returns the S3 key.
+function cakePageKey(code) {
+  return `${config.prefixes.cakePages}${code}/index.html`;
+}
+
 // Builds the key of a photo's details file. Input: category and id. Returns the S3 key.
 function metaKey(category, id) {
   return `${config.prefixes.meta}${category}/${id}.json`;
 }
 
-module.exports = { parseOriginalKey, parseDerivedKey, thumbKey, displayKey, originalKey, metaKey };
+module.exports = { parseOriginalKey, parseDerivedKey, thumbKey, displayKey, originalKey, metaKey, shareKey, cakePageKey };

@@ -65,6 +65,7 @@ async function deletePhoto(event) {
     { Key: keys.thumbKey(category, id) },
     { Key: keys.displayKey(category, id) },
     { Key: keys.metaKey(category, id) },
+    { Key: keys.shareKey(category, id) },
   ];
   const res = await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: objects, Quiet: true } }));
   if (res.Errors && res.Errors.length > 0) {

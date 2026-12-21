@@ -6,12 +6,14 @@
   "certificateArn": "arn:aws:acm:us-east-1:897768184156:certificate/ad43f1e8-fa85-43ad-a451-287e024e4fc4",
   "awsProfile": "AdministratorAccess-897768184156",
   "region": "us-east-1",
+  "codePrefix": "RB",
   "branding": {
     "businessName": "Raasa Bake",
     "tagline": "Cakes • Pastries • Desserts",
     "logo": "branding/logo.webp",
     "favicon": "branding/favicon-192.png",
     "colors": { "primary": "#462718", "secondary": "#c49a52", "background": "#faf4ec", "text": "#341e13" },
-    "fonts": { "heading": "Georgia", "body": "System" }
+    "fonts": { "heading": "Georgia", "body": "System" },
+    "contact": { "whatsapp": "+919356226488" }
   }
 }

@@ -17,7 +17,8 @@
   // staged: photos chosen but not uploaded yet; finished: cards of the last upload, kept until new
   // photos are chosen; stageCount: makes unique input ids; uploading: true while an upload runs.
   const state = {
-    pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null,
+    // codes: cake code of each photo by "category/id", read from catalogue.json (FR-37).
+    pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null, codes: new Map(),
     staged: [], finished: [], stageCount: 0, uploading: false,
   };
 
@@ -261,6 +262,7 @@
           for (const p of c.photos) {
             const { name, description, price, priceNote } = p;
             fromCatalogue.set(`${c.name}/${p.id}`, { name, description, price, priceNote });
+            if (p.code) state.codes.set(`${c.name}/${p.id}`, p.code);
           }
         }
       }
@@ -368,10 +370,18 @@
   // Draws the photos of the chosen category, newest first (FR-16).
   function renderPhotos() {
     const filter = $('filter-category').value;
+    // Search by code or name, for example "RB-0012" or "0012" from an order message.
+    const query = $('photo-search').value.trim().toLowerCase();
     const list = $('photo-list');
     list.replaceChildren();
-    const shown = state.photos.filter((p) => !filter || p.category === filter);
+    const shown = state.photos.filter((p) => {
+      if (filter && p.category !== filter) return false;
+      if (!query) return true;
+      const code = (state.codes.get(`${p.category}/${p.id}`) || '').toLowerCase();
+      return code.includes(query) || ((p.details && p.details.name) || '').toLowerCase().includes(query);
+    });
     $('photos-empty').hidden = shown.length > 0;
+    $('photos-empty').textContent = query ? `No photo matches "${$('photo-search').value.trim()}".` : 'No photos yet.';
 
     for (const photo of shown) {
       const item = document.createElement('li');
@@ -401,7 +411,11 @@
       price.textContent = priceText(d);
       const where = document.createElement('p');
       where.textContent = `${displayName(photo.category)} · ${uploaded}`;
-      info.append(title, ...(price.textContent ? [price] : []), where);
+      // The code is given by the catalogue builder, so a new photo has none for a few seconds.
+      const code = document.createElement('p');
+      code.className = 'photo-code';
+      code.textContent = state.codes.get(`${photo.category}/${photo.id}`) || 'Code: being assigned';
+      info.append(title, ...(price.textContent ? [price] : []), code, where);
 
       const actions = document.createElement('div');
       actions.className = 'photo-actions';
@@ -724,8 +738,10 @@
       } catch {
         continue;
       }
-      const live = new Set(catalogue.categories.flatMap((c) => c.photos.map((p) => p.id)));
-      for (const u of uploaded) if (live.has(u.id)) u.row.done('Live on the website.');
+      const live = new Map(catalogue.categories.flatMap((c) => c.photos.map((p) => [p.id, p.code])));
+      for (const u of uploaded) {
+        if (live.has(u.id)) u.row.done(live.get(u.id) ? `Live on the website as ${live.get(u.id)}.` : 'Live on the website.');
+      }
       if ([...ids].every((id) => live.has(id))) {
         status.textContent = '';
         await loadPhotos();
@@ -756,6 +772,7 @@
     $('upload-start').addEventListener('click', uploadFiles);
     $('upload-clear').addEventListener('click', () => { for (const item of [...state.staged]) unstage(item); });
     $('filter-category').addEventListener('change', renderPhotos);
+    $('photo-search').addEventListener('input', renderPhotos);
   }
 
   // ---------- Start ----------

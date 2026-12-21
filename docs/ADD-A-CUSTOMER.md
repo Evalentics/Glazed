@@ -43,11 +43,14 @@ Create `customers/sweet-crumbs.json`:
   "domainName": "sweetcrumbs.com",
   "certificateArn": "arn:aws:acm:us-east-1:897768184156:certificate/...",
   "awsProfile": "AdministratorAccess-897768184156",
-  "region": "us-east-1"
+  "region": "us-east-1",
+  "codePrefix": "SC"
 }
 ```
 
 Without a domain, set `domainName` and `certificateArn` to empty strings. The site is then served on its CloudFront address.
+
+`codePrefix` starts every cake code: `SC` gives `SC-0001`, `SC-0002` and so on. Use 1 to 5 capital letters, usually the shop's initials. Choose it before the first deploy: changing it later gives every cake a new code, and links already sent on WhatsApp stop working.
 
 ## 4. Deploy
 
@@ -91,9 +94,12 @@ Optional: put a starting look in the customer file before the first deploy, so t
   "businessName": "Sweet Crumbs",
   "tagline": "Custom cakes",
   "colors": { "primary": "#7a2e4a", "secondary": "#e8c3cf", "background": "#fffaf6", "text": "#2b1d22" },
-  "fonts": { "heading": "Palatino", "body": "System" }
+  "fonts": { "heading": "Palatino", "body": "System" },
+  "contact": { "whatsapp": "+919876543210" }
 }
 ```
+
+The WhatsApp number is where customers' **Order on WhatsApp** messages go. Include the country code (`+91` for India). Without a number, the order button is hidden. The super admin can change it any time in **Branding** under "WhatsApp number".
 
 `deploy.ps1` writes it only when the bucket has no `branding.json` yet, so it never overwrites what the super admin saved later. Logos must be uploaded through the editor, or copied to `branding/` in the bucket and named in the file as `"logo": "branding/logo.webp"`.
 

@@ -33,6 +33,12 @@ Parameters:
     Description: Customer shop owner account, created in the admins group
     AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
 
+  CodePrefix:
+    Type: String
+    Description: Start of every cake code, for example RB gives RB-0001 (FR-37). Do not change it later, or every code changes
+    Default: CK
+    AllowedPattern: '^[A-Z]{1,5}$'
+    ConstraintDescription: 1 to 5 capital letters
   CertificateArn:
     Type: String
     Default: ''
@@ -276,6 +282,14 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             AllowedMethods: [GET, HEAD]
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
             ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+          # Link-preview JPEGs of cake pages, fetched by WhatsApp and other apps (FR-38).
+          - PathPattern: 'share/*'
+            TargetOriginId: media
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
 
   # Allows only this CloudFront distribution to read the bucket. The three public prefixes
   # are listed on purpose: originals/ stays unreadable from the web.
@@ -294,6 +308,7 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             Resource:
               - !Sub '${SiteBucket.Arn}/site/*'
               - !Sub '${SiteBucket.Arn}/thumbs/*'
+              - !Sub '${SiteBucket.Arn}/share/*'
               - !Sub '${SiteBucket.Arn}/display/*'
               - !Sub '${SiteBucket.Arn}/branding/*'
             Condition:
@@ -528,6 +543,7 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
                 - !Sub '${SiteBucket.Arn}/originals/*'
                 - !Sub '${SiteBucket.Arn}/display/*'
                 - !Sub '${SiteBucket.Arn}/thumbs/*'
+                - !Sub '${SiteBucket.Arn}/share/*'
             # Writes and removes a photo's name, description and price (FR-34).
             - Effect: Allow
               Action: [s3:PutObject, s3:DeleteObject]
@@ -567,6 +583,9 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
       Environment:
         Variables:
           DISTRIBUTION_ID: !Ref SiteDistribution
+          CODE_PREFIX: !Ref CodePrefix
+          # Absolute address used in the link-preview tags of cake pages (FR-38).
+          SITE_URL: !If [HasCustomDomain, !Sub 'https://${DomainName}', !Sub 'https://${SiteDistribution.DomainName}']
       Policies:
         - Statement:
             - Effect: Allow
@@ -575,6 +594,19 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: s3:GetObject
               Resource: !Sub '${SiteBucket.Arn}/originals/*'
+            # The private code list, written only by this function (FR-37).
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${SiteBucket.Arn}/data/codes.json'
+            # Cake pages and their link-preview images (FR-38); the business name comes from branding.
+            - Effect: Allow
+              Action: [s3:PutObject, s3:DeleteObject]
+              Resource:
+                - !Sub '${SiteBucket.Arn}/site/cake/*'
+                - !Sub '${SiteBucket.Arn}/share/*'
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/site/branding.json'
             - Effect: Allow
               Action: [s3:PutObject, s3:DeleteObject]
               Resource:

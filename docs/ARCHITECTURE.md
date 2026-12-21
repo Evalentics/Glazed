@@ -11,6 +11,9 @@ Visitor --> CloudFront --> S3 (private bucket)
                               display/     1600 px WebP for the lightbox
                               thumbs/      400 px WebP for the grid
                               meta/        name, description and price per photo (not readable from the web)
+                              share/       600 px JPEG per photo for link previews in WhatsApp
+                              site/cake/   one page per cake, /cake/<code>/
+                              data/        codes.json: the code of every photo (not readable from the web)
                               branding/    logo, favicon, hero image
 
 Admin --> Cognito (sign in) --> JWT
@@ -33,6 +36,8 @@ Deployed today (M5b): bucket, CloudFront, Cognito, HTTP API, SQS queues, five La
 | `site/` | CloudFront | deploy script, `build-catalogue` (catalogue.json), `branding` Lambda (branding.json) |
 | `originals/` | nobody on the web | browser through a presigned POST, deleted by `photos` |
 | `display/`, `thumbs/` | CloudFront | `build-catalogue` |
+| `share/`, `site/cake/` | CloudFront | `build-catalogue` |
+| `data/` | `build-catalogue` | `build-catalogue` only |
 | `meta/` | `build-catalogue` (copies into `catalogue.json`) | `photos` (`PUT /photos/meta`, and delete); `build-catalogue` removes orphans |
 | `branding/` | CloudFront | browser through a presigned POST (super admin) |
 
@@ -89,6 +94,12 @@ About 25 to 160 rupees a month per customer at the expected volume. The main cos
 
 Keys that do not match the layout are logged and skipped. A photo that fails to resize is logged with its key and left out of the catalogue. Messages that fail 10 times go to the `catalogue-dlq` queue.
 Measured on the live stack: a photo appears in `catalogue.json` 23 to 25 seconds after it lands in S3. About 21 seconds of that is S3, SQS and Lambda delivering the event; the rebuild itself takes about one second. A 30-second window took about 48 seconds, so the window was lowered to meet FR-24.
+
+## Cake codes, cake pages and WhatsApp orders
+
+- **Codes** (FR-37): on each rebuild, `build-catalogue` reads `data/codes.json`, gives every new photo the next number with the stack's `CodePrefix` (`RB-0013`), and drops entries of deleted photos. The counter only goes up, so a code is never reused. The function never runs twice at once, so codes are unique without a database or locking. A damaged `codes.json` stops the rebuild rather than starting the numbers again; restore it from a previous S3 version.
+- **Cake pages** (FR-38): for every ready photo, the builder renders `site/cake/<code>/index.html` (`src/shared/cakepage.js`) with Open Graph tags pointing at `share/<category>/<id>.jpg`. It stores a hash of each page in `codes.json` and only rewrites pages whose content changed, then clears `/cake/*` in CloudFront with one wildcard path. Pages of deleted photos are deleted. The business name in a page's title is read from `branding.json` at build time; colours, logo and the order button are applied in the browser.
+- **Ordering** (FR-39, FR-40): `site/order.js` builds the `wa.me` link from the WhatsApp number in `branding.json` and a message with the cake's name, code and page link. Opening WhatsApp is a normal link, so the strict Content-Security-Policy is unchanged. Share uses the phone's share menu, or copies the link.
 
 ## Admin console
 
