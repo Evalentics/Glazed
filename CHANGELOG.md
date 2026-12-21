@@ -2,7 +2,9 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-21
+
+Parent categories and subcategories (M11), photo shrinking and zip import (M12). Verified on the Raasa Bake stack: unit tests 94/94, live tests `subcategories.js` 34/34 and `bulk-import.js` 29/29. Existing data needs no change; `data/categories.json` from v1.0 is read as it is.
 
 ### Added
 - Parent categories and subcategories, 2 levels (FR-46 to FR-48). The home page shows parents and ungrouped categories A to Z; a parent page shows its subcategories A to Z; subcategories link back to their parent; cake pages show "Parent › Child".
