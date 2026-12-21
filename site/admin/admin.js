@@ -536,8 +536,10 @@
       const names = categories();
       fillSelect($('existing-category'), names);
       fillSelect($('filter-category'), names, 'All categories');
-    state.syncRenameButton();
+      state.syncRenameButton();
       renderPhotos();
+      // Photo counts in the Categories tab change too; a category without photos disappears there.
+      loadCategoryInfo();
       showMessage('Photo deleted. The public site updates within a minute.', true);
     } else {
       button.disabled = false;
@@ -717,6 +719,11 @@
     }
     errorEl.textContent = (res.data && res.data.error) || 'That did not work. Please try again.';
     errorEl.hidden = false;
+    // The list on screen may be out of date, for example when photos were deleted meanwhile.
+    if (res.status === 404 || res.status === 409) {
+      await loadCategoryInfo();
+      if (!$('category-tree').closest('[data-panel]').hidden) renderCategoryTree();
+    }
   }
 
   // ---------- Rename or move a category ----------
@@ -934,7 +941,13 @@
     const sync = () => { $('rename-start').hidden = !$('filter-category').value; };
     $('filter-category').addEventListener('change', sync);
     state.syncRenameButton = sync;
-    registerTab('categories', false, renderCategoryTree);
+    // Photos may have been deleted or uploaded since the list was loaded, so reload it each time
+    // the tab opens. The last list is drawn at once and redrawn when the new one arrives.
+    registerTab('categories', false, async () => {
+      renderCategoryTree();
+      await loadCategoryInfo();
+      renderCategoryTree();
+    });
   }
 
   // Longest cake description, from src/shared/config.js through config.js (FR-34).

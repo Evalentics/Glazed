@@ -26,6 +26,8 @@ const bucket = process.env.BUCKET_NAME;
 const queueUrl = process.env.CATALOGUE_QUEUE_URL;
 
 const BUSY = 'Another category change is still running. Please try again in a minute.';
+// A category exists only while it holds photos (FR-18), so one whose photos were all deleted meanwhile is gone.
+const NO_PHOTOS = 'This category has no photos any more (they may have just been deleted), so it cannot be renamed or moved. The list has been refreshed.';
 
 // Asks the catalogue builder to run, through its usual queue.
 function requestRebuild(reason) {
@@ -129,7 +131,7 @@ async function updateCategory(event) {
   const clean = cats.cleanName(body.name);
   if (clean.error) return http.error(400, clean.error);
   const { state, ids, counts, taken } = await load();
-  if (!counts.has(folder)) return http.error(404, 'Category not found');
+  if (!counts.has(folder)) return http.error(404, NO_PHOTOS);
   if (state.pending) return http.error(409, BUSY);
 
   const parent = body.parent === undefined ? state.parentOf[folder] || null : body.parent;
@@ -170,7 +172,7 @@ async function nest(event) {
   const clean = cats.cleanName(child);
   if (clean.error) return http.error(400, clean.error);
   const { state, counts, taken } = await load();
-  if (!counts.has(folder)) return http.error(404, 'Category not found');
+  if (!counts.has(folder)) return http.error(404, NO_PHOTOS);
   if (state.pending) return http.error(409, BUSY);
   if (state.parentOf[folder]) return http.error(409, 'This is already a subcategory. Only 2 levels are allowed.');
 

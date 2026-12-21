@@ -18,6 +18,7 @@ All notable changes to Glazed. Versions follow [Semantic Versioning](https://sem
 - `GET /categories/suggest` and `PUT /categories` moved from the `photos` Lambda to the `categories` Lambda, with `parent` and `kind` options.
 - A waiting change in `data/categories.json` can move several folders at once. The v1.0 format is still read.
 - The admin console reads category names from `GET /categories` instead of `catalogue.json`.
+- The Categories tab reloads its list each time it opens, after a photo is deleted, and after a refused change, so it never offers to move a category whose photos were just deleted. That case now says so instead of "Category not found".
 
 ## [1.0.0] - 2026-12-21
 
