@@ -307,7 +307,7 @@ exports.handler = async () => {
   const folders = new Set(ready.map((p) => p.category));
   // Parent links count as live too, so an old link that is now a parent opens the parent (FR-48).
   const live = new Set([...folders, ...Object.keys(catState.parents)]);
-  const catalogue = buildCatalogue(ready, new Date().toISOString(), catState.names, cats.liveRedirects(catState.redirects, live), catState.parentOf);
+  const catalogue = buildCatalogue(ready, new Date().toISOString(), catState.names, cats.liveRedirects(catState.redirects, live), catState.parentOf, catState.priority);
   catalogue.parents = cats.buildParents(catalogue.categories, catState);
   let written = false;
   if (!sameContent(await readJson(config.files.catalogue), catalogue)) {

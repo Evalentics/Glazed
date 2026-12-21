@@ -99,10 +99,10 @@
     const list = $('category-list');
     list.replaceChildren();
     const cards = [
-      ...state.parents.map((p) => ({ link: p.name, title: p.title, thumb: p.cover, count: p.count })),
-      ...state.categories.filter((c) => !parentOf(c)).map((c) => ({ link: c.name, title: titleOf(c), thumb: c.photos[0].thumb, count: c.count })),
-    ].sort((a, b) => a.title.localeCompare(b.title));
-    for (const c of cards) addCard(list, c.link, c.title, c.thumb, c.count);
+      ...state.parents.map((p) => ({ link: p.name, title: p.title, thumb: p.cover, count: p.count, priority: p.priority })),
+      ...state.categories.filter((c) => !parentOf(c)).map((c) => ({ link: c.name, title: titleOf(c), thumb: c.photos[0].thumb, count: c.count, priority: c.priority })),
+    ];
+    for (const c of sortCards(cards)) addCard(list, c.link, c.title, c.thumb, c.count);
     document.title = state.siteName;
     setStatus(cards.length === 0 ? 'Photos are coming soon.' : '');
   }
@@ -112,15 +112,22 @@
     return (cat.parent && state.parents.find((p) => p.name === cat.parent)) || null;
   }
 
-  // Draws a parent category: one card per subcategory, alphabetical (FR-47).
+  // Orders cards: priority 1 to 4 first, then the rest, A to Z within each (FR-53, FR-54). Whether
+  // a priority's period applies depends on today's date in the shop's time zone. Without
+  // priority.js (an old cached page) the cards stay A to Z.
+  function sortCards(cards) {
+    const P = window.GlazedPriority;
+    if (!P) return [...cards].sort((a, b) => a.title.localeCompare(b.title));
+    return P.sort(cards, P.today((window.GLAZED_CONFIG || {}).timeZone));
+  }
+  // Draws a parent category: one card per subcategory, by priority then A to Z (FR-47, FR-54).
   function renderParent(p) {
     $('parent-title').textContent = p.title;
     const list = $('subcategory-list');
     list.replaceChildren();
-    for (const folder of p.children) {
-      const c = state.categories.find((x) => x.name === folder);
-      if (c) addCard(list, c.name, titleOf(c), c.photos[0].thumb, c.count);
-    }
+    const cards = p.children.map((folder) => state.categories.find((x) => x.name === folder)).filter(Boolean)
+      .map((c) => ({ link: c.name, title: titleOf(c), thumb: c.photos[0].thumb, count: c.count, priority: c.priority }));
+    for (const c of sortCards(cards)) addCard(list, c.link, c.title, c.thumb, c.count);
     document.title = `${p.title} | ${state.siteName}`;
     setStatus('');
   }

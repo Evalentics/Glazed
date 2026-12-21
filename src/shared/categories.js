@@ -20,22 +20,24 @@ const NAME_CHARS = /^[\p{L}\p{M}\p{N} /|&\-'(),.\u2013\u2014]+$/u;
 
 // Returns an empty state for a stack that has no names yet.
 function emptyState() {
-  return { names: {}, parents: {}, parentOf: {}, redirects: {}, pending: null };
+  return { names: {}, parents: {}, parentOf: {}, priority: {}, redirects: {}, pending: null };
 }
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
 // Checks that a state read from S3 has the expected shape. Returns true or false.
-// parents and parentOf may be missing in files written before subcategories existed.
+// parents and parentOf may be missing in files written before subcategories existed, and
+// priority in files written before priorities existed (FR-53).
 function isValidState(s) {
   return isObj(s) && isObj(s.names) && isObj(s.redirects) && (s.pending === null || isObj(s.pending))
-    && (s.parents === undefined || isObj(s.parents)) && (s.parentOf === undefined || isObj(s.parentOf));
+    && (s.parents === undefined || isObj(s.parents)) && (s.parentOf === undefined || isObj(s.parentOf))
+    && (s.priority === undefined || isObj(s.priority));
 }
 
 // Fills in parts missing from older files and turns an old single rename ({ from, to, name })
 // into the current form. Input: a valid state. Returns a new state.
 function normalizeState(s) {
-  const out = { names: { ...s.names }, parents: { ...(s.parents || {}) }, parentOf: { ...(s.parentOf || {}) }, redirects: { ...s.redirects }, pending: s.pending };
+  const out = { names: { ...s.names }, parents: { ...(s.parents || {}) }, parentOf: { ...(s.parentOf || {}) }, priority: { ...(s.priority || {}) }, redirects: { ...s.redirects }, pending: s.pending };
   if (out.pending && !out.pending.moves && out.pending.from) {
     const { from, to, name, merge, by, at } = out.pending;
     const names = { ...out.names, [to]: name };
@@ -70,13 +72,13 @@ function applyPending(state) {
   const { moves, after, links = [] } = state.pending;
   let redirects = { ...state.redirects };
   for (const m of [...moves, ...links]) redirects = addRedirect(redirects, m.from, m.to);
-  return { names: after.names, parents: after.parents, parentOf: after.parentOf, redirects, pending: null };
+  return { names: after.names, parents: after.parents, parentOf: after.parentOf, priority: after.priority || state.priority || {}, redirects, pending: null };
 }
 
 // Copies the parts of a state that a change works on, so the change can be built without touching
-// the original. Input: state. Returns { names, parents, parentOf }.
+// the original. Input: state. Returns { names, parents, parentOf, priority }.
 function draft(state) {
-  return { names: { ...state.names }, parents: JSON.parse(JSON.stringify(state.parents)), parentOf: { ...state.parentOf } };
+  return { names: { ...state.names }, parents: JSON.parse(JSON.stringify(state.parents)), parentOf: { ...state.parentOf }, priority: JSON.parse(JSON.stringify(state.priority || {})) };
 }
 
 // Builds the parent list for catalogue.json, from the categories that hold photos.
@@ -98,6 +100,7 @@ function buildParents(categories, state) {
       count: children.reduce((n, c) => n + c.count, 0),
       cover: children[0].photos[0].thumb,
       children: children.map((c) => c.name),
+      ...(state.priority && state.priority[link] ? { priority: state.priority[link] } : {}),
     });
   }
   return out.sort((a, b) => a.title.localeCompare(b.title));
@@ -180,6 +183,47 @@ function planMove(keysByPrefix, from, to) {
   return moves;
 }
 
+// ---------- Priority (FR-53, FR-54) ----------
+
+const LEVEL_NORMAL = 5;
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+// Whether text is a real calendar date: "2026-12-15" (fixed) or "12-15" (yearly, where 02-29 is
+// allowed and counts as 28 February in other years). Inputs: text and whether it is yearly.
+function isDate(text, yearly) {
+  if (typeof text !== 'string') return false;
+  const m = yearly ? /^(\d{2})-(\d{2})$/.exec(text) : /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) return false;
+  const [month, day] = yearly ? [Number(m[1]), Number(m[2])] : [Number(m[2]), Number(m[3])];
+  if (month < 1 || month > 12 || day < 1 || day > DAYS_IN_MONTH[month - 1]) return false;
+  if (!yearly) {
+    const d = new Date(Date.UTC(Number(m[1]), month - 1, day));
+    return d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+  }
+  return true;
+}
+
+// Checks a priority sent by the admin console (FR-53). Input: { level, from?, until?, yearly? }.
+// level 1 is shown first and 5 is normal. A period is optional: fixed dates ("2026-12-15") or, with
+// yearly, day and month ("12-15") that repeat every year and may cross New Year ("12-15" to
+// "01-05"). Returns { priority } (null for normal, so nothing is stored) or { error }.
+function cleanPriority(input) {
+  const src = isObj(input) ? input : {};
+  const level = src.level;
+  if (!Number.isInteger(level) || level < 1 || level > LEVEL_NORMAL) return { error: 'Priority must be a whole number from 1 to 5' };
+  if (level === LEVEL_NORMAL) return { priority: null };
+  const yearly = src.yearly === true;
+  const from = src.from || null;
+  const until = src.until || null;
+  if (!from && !until) return { priority: { level } };
+  if (yearly && (!from || !until)) return { error: 'A yearly period needs both a start and an end day' };
+  for (const [label, v] of [['Start', from], ['End', until]]) {
+    if (v && !isDate(v, yearly)) return { error: `${label} date is not a real date${yearly ? ' (use month and day, for example 12-15)' : ' (use for example 2026-12-15)'}` };
+  }
+  if (!yearly && from && until && until < from) return { error: 'The end date is before the start date' };
+  return { priority: { level, ...(from ? { from } : {}), ...(until ? { until } : {}), ...(yearly ? { yearly: true } : {}) } };
+}
+
 // Moves the code list entries of renamed photos to their new folder (FR-37: codes never change).
 // Inputs: code state, old and new folders. Returns a new code state.
 function remapCodes(codeState, from, to) {
@@ -193,4 +237,5 @@ function remapCodes(codeState, from, to) {
 module.exports = {
   NAME_MAX, emptyState, isValidState, normalizeState, isMoving, cleanName, toFolder, titleOf, folderFor,
   folderIn, pathOf, applyPending, draft, buildParents, addRedirect, liveRedirects, planMove, remapCodes,
+  cleanPriority, isDate, LEVEL_NORMAL,
 };

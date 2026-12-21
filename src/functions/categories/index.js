@@ -9,6 +9,7 @@
 //   POST   /parents                    create a parent
 //   PUT    /parents                    rename a parent (its subcategories move with it)
 //   DELETE /parents                    remove a parent; its subcategories become top-level
+//   PUT    /categories/priority        set the priority of a category or parent (FR-53, FR-54)
 
 const { S3Client, ListObjectsV2Command } = require('@aws-sdk/client-s3');
 const { SQSClient, SendMessageCommand } = require('@aws-sdk/client-sqs');
@@ -80,14 +81,26 @@ async function commit(state, after, moves, links, event, what, body) {
   return http.json(202, { status: 'renaming', ...body, photos: moves.reduce((n, m) => n + (m.photos || 0), 0) });
 }
 
+// Moves a priority from one folder or link to another in a draft, so renames and moves keep it
+// (FR-54). When both have one (a merge), the one shown first wins. Inputs: draft, from, to.
+function movePriority(after, from, to) {
+  if (from === to || !after.priority[from]) return;
+  const a = after.priority[from];
+  const b = after.priority[to];
+  if (!b || a.level < b.level) after.priority[to] = a;
+  delete after.priority[from];
+}
+
 // GET /categories. Returns the state the console needs to show and change categories.
 async function getCategories() {
   const { state, counts } = await load();
   const categories = [...counts.entries()].map(([folder, photos]) => ({
     folder, name: cats.titleOf(folder, state), parent: state.parentOf[folder] || null, photos,
+    priority: state.priority[folder] || null,
   }));
   const parents = Object.entries(state.parents).map(([link, p]) => ({
     link, name: p.name, children: categories.filter((c) => c.parent === link).map((c) => c.folder),
+    priority: state.priority[link] || null,
   }));
   return http.json(200, { categories, parents, renaming: state.pending ? state.pending.moves : null });
 }
@@ -144,6 +157,7 @@ async function updateCategory(event) {
   delete after.parentOf[folder];
   after.names[target] = clean.name;
   if (parent) after.parentOf[target] = parent;
+  movePriority(after, folder, target);
   const result = { from: folder, folder: target, name: clean.name, parent };
   if (target === folder) return commit(state, after, [], [], event, `Category ${folder} named "${clean.name}"`, result);
 
@@ -221,6 +235,7 @@ async function renameParent(event) {
   const after = cats.draft(state);
   delete after.parents[link];
   after.parents[newLink] = { name: clean.name };
+  movePriority(after, link, newLink);
   const moves = [];
   for (const f of children) {
     const childName = cats.titleOf(f, state);
@@ -230,6 +245,7 @@ async function renameParent(event) {
     delete after.names[f];
     after.parentOf[to] = newLink;
     after.names[to] = childName;
+    movePriority(after, f, to);
     free.add(to);
     if (to !== f) moves.push({ from: f, to, photos: counts.get(f) });
   }
@@ -249,6 +265,7 @@ async function deleteParent(event) {
   const after = cats.draft(state);
   const parentName = after.parents[link].name;
   delete after.parents[link];
+  delete after.priority[link];
   const moves = [];
   for (const [f, p] of Object.entries(state.parentOf)) {
     if (p !== link) continue;
@@ -258,9 +275,30 @@ async function deleteParent(event) {
     const to = cats.folderFor(name, f, taken);
     delete after.names[f];
     after.names[to] = name;
+    movePriority(after, f, to);
     if (to !== f) moves.push({ from: f, to, photos: counts.get(f) });
   }
   return commit(state, after, moves, [], event, `Parent ${link} removed`, { link });
+}
+
+// PUT /categories/priority with { target, level, from?, until?, yearly? } (FR-53, FR-54).
+// target is a category's folder or a parent's link. Level 5 (normal) removes the priority.
+// Nothing moves, so it is saved at once; refused while photos move, because the waiting change
+// would otherwise overwrite it.
+async function setPriority(event) {
+  const body = http.readJson(event);
+  const { target } = body;
+  if (typeof target !== 'string' || !target) return http.error(400, 'A category or parent is required');
+  const clean = cats.cleanPriority(body);
+  if (clean.error) return http.error(400, clean.error);
+  const { state, counts } = await load();
+  if (!counts.has(target) && !state.parents[target]) return http.error(404, NO_PHOTOS);
+  if (state.pending) return http.error(409, BUSY);
+  const after = cats.draft(state);
+  if (clean.priority) after.priority[target] = clean.priority;
+  else delete after.priority[target];
+  return commit(state, after, [], [], event, `Priority of ${target} set to ${clean.priority ? JSON.stringify(clean.priority) : 'normal'}`,
+    { target, priority: clean.priority });
 }
 
 // Routes the request. Every admin may manage categories (FR-44).
@@ -274,6 +312,7 @@ exports.handler = http.handle(async (event) => {
     case 'POST /parents': return createParent(event);
     case 'PUT /parents': return renameParent(event);
     case 'DELETE /parents': return deleteParent(event);
+    case 'PUT /categories/priority': return setPriority(event);
     default: return http.error(404, 'Not found');
   }
 });
