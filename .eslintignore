@@ -1,3 +1,5 @@
+# Live test scripts with their own dependencies (tests/e2e/README.md).
+tests/e2e/
 # Third-party code, kept as shipped.
 site/admin/vendor/
 # Generated at deploy time.

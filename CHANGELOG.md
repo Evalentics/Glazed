@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-21
+
+First release. Live for the first customer, Raasa Bake, at https://raasabake.com.
+
+### Platform
+- One AWS stack per customer from one SAM template: private versioned S3 bucket, CloudFront with HTTPS and an optional custom domain, Cognito sign-in, HTTP API with a JWT authorizer, SQS-triggered catalogue builder, six single-purpose Lambdas (Node.js 22, arm64).
+- `scripts/deploy.ps1` (one-command deploy), `scripts/create-admin.ps1`, `scripts/check-stack.ps1` (24 read-only security and operations checks).
+- Strict Content-Security-Policy, HSTS and other security headers; S3 readable only through CloudFront; least-privilege IAM role per Lambda; 14-day logs.
+
+### Public catalogue
+- Home page with category cards, category grid with lazy loading, keyboard-friendly lightbox with swipe, deep links (`/#category`).
+- Per-customer branding from `branding.json`: logo, favicon, colours, fonts, tagline, hero, contact details, footer.
+- Cake name, price and code under each photo; description in the lightbox.
+- A page per cake (`/cake/<code>/`) with link-preview tags and a 600 px JPEG, so WhatsApp shows the cake.
+- **Order on WhatsApp** with a ready message (cake name, code, link; no price) to the shop's number; **Share** through the phone's share menu or by copying the link.
+- "Sold out" label; no Order button for sold-out cakes.
+
+### Admin console (`/admin/`)
+- Sign-in with forced password change; sessions refresh for 30 days.
+- Bulk upload with previews, per-photo progress, and optional name, price, price note and description per photo before uploading.
+- Photo list with edit details, one-click sold out, delete with confirmation, search by code or name, sort by order taps.
+- Cake codes such as `RB-0012`: automatic, permanent, never reused.
+- Order tap counts per cake (total and last 30 days), visible to admins only.
+- Category display names with `/` and `|`; rename and merge with automatic file moves; old category links redirect forever.
+- Super admins: Branding editor with live preview and contrast check; Users screen to add, disable, enable and delete admins.
+
+### Verification
+- 69 unit tests (`npm test`).
+- Live end-to-end checks of every milestone on the Raasa Bake stack (`tests/e2e/`), and `scripts/check-stack.ps1` passing.
+
+[1.0.0]: https://github.com/Evalentics/Glazed/releases/tag/v1.0.0

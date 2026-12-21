@@ -1,0 +1,10 @@
+{
+  "name": "glazed-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live end-to-end checks of a deployed Glazed stack. Not part of the product.",
+  "dependencies": {
+    "amazon-cognito-identity-js": "^6.3.22",
+    "puppeteer-core": "^23.0.0"
+  }
+}

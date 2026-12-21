@@ -1,11 +1,17 @@
 # Glazed
 
+**Version 1.0.0** · [Release notes](docs/RELEASE-NOTES-1.0.0.md) · [Changelog](CHANGELOG.md) · [User guide](docs/USER_GUIDE.md)
+
 Glazed is a white-label cake catalogue portal. Visitors browse cake photos by category. Shop staff sign in at `/admin/` to upload and delete photos, and the site updates itself within about 30 seconds. Each customer gets its own AWS stack: its own bucket, sign-in pool and web address.
 
 First customer: Raasa Bake, live at https://raasabake.com.
 
 | Document | What it covers |
 |---|---|
+| `docs/USER_GUIDE.md` | How shop staff and super admins use the admin console |
+| `CHANGELOG.md`, `docs/RELEASE-NOTES-1.0.0.md` | What each version contains |
+| `docs/HANDOVER.md` | Current state, private data files and how to continue the work |
+| `tests/e2e/README.md` | Live end-to-end checks of a deployed stack |
 | `REQUIREMENTS.md` | What the product must do |
 | `TASKS.md` | Task status per milestone |
 | `docs/ARCHITECTURE.md` | How it works and why each AWS service is used |

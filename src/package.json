@@ -1,6 +1,6 @@
 {
   "name": "glazed-functions",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Runtime dependencies of the Lambda functions. client-s3 is listed so it matches the version s3-presigned-post expects; other AWS SDK clients come from the Lambda runtime.",
   "dependencies": {
