@@ -155,6 +155,6 @@ Super admin accounts are shown but can only be changed by the product owner.
 | Forgot password | Ask the super admin to delete and re-add your account, which sends a new invitation. There is no "forgot password" link yet |
 | `https://…/admin` shows an error | Use `https://…/admin/` with the slash, or refresh; the short form redirects |
 | The Order button is missing | The cake is sold out, or no WhatsApp number is set in Branding |
-| Which version is running? | The bottom of every admin page shows it, for example "Glazed 1.1.0 · f5ff094 · deployed 21 Dec 2026". Quote it when you report a problem |
+| Which version is running? | The bottom of every admin page shows it, for example "Glazed 1.2.0". Point at the "i" next to it to see the commit and deploy time. Quote them when you report a problem |
 
 Deleted photos can be recovered by the product owner within 30 days.

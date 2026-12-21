@@ -2,10 +2,10 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-21
 
 ### Added
-- The admin console shows the deployed version, git commit and deploy date at the bottom of every page after sign-in. `scripts/deploy.ps1` writes them into `config.js` from `package.json` and git.
+- The admin console shows the deployed version and "Developed by Evalentics Pvt. Ltd" at the bottom of every page after sign-in. An "i" button shows the git commit and deploy time on hover, keyboard focus or tap; Esc hides them. `scripts/deploy.ps1` writes them into `config.js` from `package.json` and git.
 
 ## [1.1.0] - 2026-12-21
 

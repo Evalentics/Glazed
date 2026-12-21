@@ -394,6 +394,13 @@
   </main>
   <!-- What is deployed: version, commit and deploy date, written into config.js by scripts/deploy.ps1.
        Shown only after sign-in. -->
-  <footer id="app-version" class="app-version" hidden></footer>
+  <footer id="app-version" class="app-version" hidden>
+    <span id="app-version-text"></span> &middot; Developed by Evalentics Pvt. Ltd
+    <!-- Build details on hover, keyboard focus or tap. Esc hides them. -->
+    <span class="build-info">
+      <button type="button" id="build-info-button" class="build-info-button" aria-label="Build details" aria-describedby="build-details">i</button>
+      <span id="build-details" class="build-tooltip" role="tooltip"></span>
+    </span>
+  </footer>
 </body>
 </html>
