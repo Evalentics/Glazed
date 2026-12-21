@@ -37,7 +37,7 @@ Initial users:
 ## 4. Assumptions
 
 - One AWS account (`897768184156`) and one region (`us-east-1`). Access is through the SSO CLI profile `AdministratorAccess-897768184156`. All AWS commands and scripts must pass `--profile` explicitly. No static access keys are used.
-- Fewer than 5 admins, fewer than 20 categories, fewer than 2,000 photos.
+- Fewer than 5 admins, fewer than 50 categories, fewer than 5,000 photos.
 - Traffic is low (under 10,000 page views a month).
 - Deployment tooling: AWS CLI configured on the developer machine with permissions to create the stack.
 - Runtime: Node.js 22 (Node.js 20 is deprecated on Lambda). Infrastructure: AWS SAM (CloudFormation). Front end: plain HTML, CSS and JavaScript, no framework and no build bundler.
@@ -111,6 +111,11 @@ Initial users:
 - FR-43: Every category has a display name that admins type and visitors see, up to 40 characters: letters of any script (including Hindi and Marathi), digits, spaces and `/ | & - ' ( ) , .`, with at least 2 letters or digits. Its folder is made automatically: lowercase, `&` as "and", accents and apostrophes removed, other signs as one hyphen, cut to 30 characters at a word; a name with no Latin letters or digits gets `category-N`. The console shows the resulting link before saving. Categories never named show a name made from the folder, for example "Birthday cakes".
 - FR-44: An admin can rename a category. When only the wording changes and the folder stays the same, nothing moves. When the folder changes, every file of its photos (original, thumbnail, display and share images, details) moves to the new folder, while cake codes, cake pages, details and first upload times stay the same. The move is done by the catalogue builder, one rename at a time; during it, uploads, detail changes, sold-out changes and deletes in that category are refused with a message. Old files stay recoverable for 30 days through S3 versioning; there is no undo button.
 - FR-45: Renaming a category to the name of an existing one merges them, after a warning showing both photo counts. Photos with the same id in both categories block the merge. Old category links redirect to the new category forever, including after several renames; a folder that is in use again is never redirected.
+
+### 5.9 Parent categories and subcategories (all admins)
+- FR-46: Categories have at most 2 levels: a parent category holds subcategories only, never photos, and a subcategory cannot hold subcategories. A parent has a display name and a link made by the FR-43 rules. A subcategory's folder is made from the parent and child names together, for example `birthday-cakes-kids` for "Birthday Cakes › Kids". A parent and a category never share a name or link. Parents are stored in `data/categories.json`; there is no database.
+- FR-47: The home page shows parents and categories without a parent as one alphabetical list of cards. A parent's page (`/#<link>`) shows one card per subcategory, alphabetical. A subcategory's page links back to its parent, and cake pages show the path "Parent › Child". A parent is shown only when one of its subcategories holds photos. In the admin Categories tab, any admin can create a parent, rename it (its subcategories move with it), remove it (its subcategories become top-level categories named "Parent / Child"; no photos are deleted), and move a category under a parent, to another parent or to the top level. A new category can be given a parent when uploading.
+- FR-48: "Move into a subcategory" turns a top-level category that holds photos into a parent with the same name and link, and moves its photos into a new subcategory (suggested name "Classic"). Every move keeps cake codes, cake pages and details, follows FR-44 (one change at a time, other changes refused while files move) and leaves redirects from the old links, including a renamed parent's link.
 
 ## 6. Non-Functional Requirements
 
@@ -207,8 +212,13 @@ All admin routes need `Authorization: Bearer <id token>`.
 | `PUT /photos/meta` | `{ category, id, name, description, price, priceNote, soldOut }` | `{ details }` with the saved, cleaned fields |
 | `PATCH /photos/meta` | `{ category, id, soldOut }` | `{ details }`; other details are kept |
 | `GET /order-stats` | none | `{ counts: { "<code>": { total, recent } }, recentDays }` |
-| `GET /categories/suggest?name=&current=` | none | `{ name, folder, exists, photos, title }` |
-| `PUT /categories` | `{ folder, name, merge? }` | `200` name saved, `202` move queued, `409` merge needs confirming or another rename is running |
+| `GET /categories` | none | `{ categories: [{ folder, name, parent, photos }], parents: [{ link, name, children }], renaming }` |
+| `GET /categories/suggest?name=&current=&parent=&kind=` | none | `{ name, folder, exists, photos, title, usedBy }`; `kind=parent` checks a parent name |
+| `PUT /categories` | `{ folder, name, parent?, merge? }` | `200` saved, `202` move queued, `409` merge needs confirming, a parent's name, or another change is running |
+| `POST /categories/nest` | `{ folder, child }` | `202` move queued; the category becomes a parent with one subcategory |
+| `POST /parents` | `{ name }` | `200 { link, name }` |
+| `PUT /parents` | `{ link, name }` | `200` or `202` when subcategories move |
+| `DELETE /parents` | `{ link }` | `200` or `202`; subcategories become top-level, no photos are deleted |
 
 Public, no sign-in:
 
@@ -257,6 +267,7 @@ glazed/
 │  ├─ functions/
 │  │  ├─ presign/
 │  │  ├─ photos/                  # list and delete
+│  │  ├─ categories/              # names, renames, parents (FR-43 to FR-48)
 │  │  └─ build-catalogue/
 │  └─ shared/                     # validation, S3 key helpers
 ├─ site/
@@ -284,6 +295,7 @@ glazed/
 | M8 Codes and WhatsApp orders | Cake codes, cake pages with link previews, Order on WhatsApp, Share, code search | FR-37 to FR-40 verified on the live stack |
 | M9 Sold out and order taps | Sold-out toggle, order tap counter (`orders` Lambda), admin counts and sort | FR-41 and FR-42 verified on the live stack |
 | M10 Category names and renames | Display names, folder rules, rename and merge with file moves, redirects | FR-43 to FR-45 verified on the live stack |
+| M11 Parent categories and subcategories | `categories` Lambda, parents in `data/categories.json`, parent pages, Categories tab | FR-46 to FR-48 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Admin console: sign in, upload photos, list and delete them (FR-7 to FR-19, FR-24).
+<!-- Admin console: sign in, upload photos, list and delete them (FR-7 to FR-19, FR-24), and arrange
+     categories under parent categories (#categories, FR-43 to FR-48).
      Super admins also get the branding editor (#branding, FR-25 to FR-30) and user management (#users, FR-31). -->
 <html lang="en" class="branding-pending">
 <head>
@@ -60,6 +61,7 @@
     <div id="console-view" hidden>
       <nav class="tabs" aria-label="Admin sections">
         <a href="#photos" data-tab="photos">Photos</a>
+        <a href="#categories" data-tab="categories">Categories</a>
         <a href="#branding" data-tab="branding" class="super-only" hidden>Branding</a>
         <a href="#users" data-tab="users" class="super-only" hidden>Users</a>
       </nav>
@@ -81,6 +83,13 @@
                 <input id="new-category" type="text" placeholder="for example Eggless / Jain | Kids" maxlength="40" aria-describedby="category-rules new-category-preview">
                 <p id="category-rules" class="hint">Up to 40 characters: letters, digits, spaces and / | &amp; - ' ( ) , .</p>
                 <p id="new-category-preview" class="hint link-preview" aria-live="polite"></p>
+                <label for="new-parent">Parent category</label>
+                <select id="new-parent" aria-describedby="new-parent-hint"></select>
+                <p id="new-parent-hint" class="hint">Optional. A parent groups categories on the website, for example Birthday cakes › Kids.</p>
+                <div id="new-parent-name-row" hidden>
+                  <label for="new-parent-name">New parent category name</label>
+                  <input id="new-parent-name" type="text" maxlength="40" placeholder="for example Birthday cakes">
+                </div>
               </div>
             </fieldset>
 
@@ -149,15 +158,38 @@
           </form>
         </dialog>
 
-        <!-- Rename a category (FR-43 to FR-45). The link preview shows the folder the name gives. -->
+      </div>
+
+      <!-- Categories: parents with their subcategories, and categories without a parent (FR-46 to FR-48) -->
+      <div id="tab-categories" data-panel="categories" hidden>
+        <section class="panel" aria-labelledby="categories-title">
+          <h1 id="categories-title">Categories</h1>
+          <p class="muted">A parent category groups categories on the website, for example Birthday cakes › Kids, Adults. A parent holds categories only, not photos, and is shown once one of its categories has photos.</p>
+          <form id="parent-form" class="inline-form" novalidate>
+            <label for="parent-new-name">New parent category</label>
+            <div class="row">
+              <input id="parent-new-name" type="text" maxlength="40" placeholder="for example Birthday cakes" aria-describedby="parent-new-preview">
+              <button type="submit" class="button category-action">Create</button>
+            </div>
+            <p id="parent-new-preview" class="hint link-preview" aria-live="polite"></p>
+          </form>
+          <p id="categories-busy" class="muted" role="status" hidden>Photos are moving. Category changes wait until it is done.</p>
+          <p id="categories-error" class="message" role="alert" hidden></p>
+          <div id="category-tree" class="category-tree"></div>
+        </section>
+      </div>
+
+        <!-- Rename or move a category (FR-43 to FR-46). The link preview shows the folder the name gives. -->
         <dialog id="rename-dialog" class="details-dialog" aria-labelledby="rename-title">
           <form id="rename-form" novalidate>
-            <h2 id="rename-title">Rename category</h2>
+            <h2 id="rename-title">Rename or move category</h2>
             <p class="muted">Now: <strong id="rename-current"></strong></p>
             <label for="rename-name">New name</label>
             <input id="rename-name" type="text" maxlength="40" aria-describedby="rename-rules rename-preview">
             <p id="rename-rules" class="hint">Up to 40 characters: letters, digits, spaces and / | &amp; - ' ( ) , .</p>
             <p id="rename-preview" class="hint link-preview" aria-live="polite"></p>
+            <label for="rename-parent">Parent category</label>
+            <select id="rename-parent"></select>
             <p class="hint">Cake codes and cake pages stay the same, and old category links keep working. Choosing the name of another category merges the two.</p>
             <p id="rename-error" class="message" role="alert" hidden></p>
             <div class="form-actions">
@@ -166,7 +198,23 @@
             </div>
           </form>
         </dialog>
-      </div>
+
+        <!-- Name a parent or a new subcategory (FR-46 to FR-48). The title and help text are set by admin.js. -->
+        <dialog id="name-dialog" class="details-dialog" aria-labelledby="name-title">
+          <form id="name-form" novalidate>
+            <h2 id="name-title">Name</h2>
+            <p id="name-help" class="muted"></p>
+            <label for="name-input">Name</label>
+            <input id="name-input" type="text" maxlength="40" aria-describedby="name-rules name-preview">
+            <p id="name-rules" class="hint">Up to 40 characters: letters, digits, spaces and / | &amp; - ' ( ) , .</p>
+            <p id="name-preview" class="hint link-preview" aria-live="polite"></p>
+            <p id="name-error" class="message" role="alert" hidden></p>
+            <div class="form-actions">
+              <button type="submit" class="button">Save</button>
+              <button type="button" id="name-cancel" class="button secondary">Cancel</button>
+            </div>
+          </form>
+        </dialog>
 
       <!-- Branding editor (super admins) -->
       <div id="tab-branding" data-panel="branding" hidden>

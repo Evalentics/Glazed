@@ -1,10 +1,15 @@
-// Category names and renames (FR-43 to FR-45). Pure logic with no AWS calls, so it can be unit tested.
-// Each category has a display name, which admins type and visitors see (it may contain / and |),
-// and a folder, made from it automatically, which is used in S3 keys and links.
+// Category names, renames and parent categories (FR-43 to FR-48). Pure logic with no AWS calls,
+// so it can be unit tested. Each category has a display name, which admins type and visitors see
+// (it may contain / and |), and a folder, made from it automatically, used in S3 keys and links.
+// Categories hold photos. A parent category only groups categories (2 levels, FR-46); it has a
+// link but no folder of photos. A subcategory's folder is made from both names (birthday-cakes-kids).
 // State, kept in data/categories.json and changed only through the photos API and the catalogue builder:
-//   { names: { "<folder>": "<display name>" },
-//     redirects: { "<old folder>": "<new folder>" },     kept forever
-//     pending: { from, to, name, merge, by, at } | null }  a rename waiting for the builder
+//   { names: { "<folder>": "<display name>" },          a subcategory's name is its own part ("Kids")
+//     parents: { "<parent link>": { name } },
+//     parentOf: { "<folder>": "<parent link>" },        categories without an entry are top-level
+//     redirects: { "<old link>": "<new link>" },        kept forever
+//     pending: { moves: [{ from, to }], after: { names, parents, parentOf }, merge, by, at } | null }
+// pending holds folder moves waiting for the catalogue builder and the state to apply once they are done.
 
 const config = require('./config');
 
@@ -15,13 +20,87 @@ const NAME_CHARS = /^[\p{L}\p{M}\p{N} /|&\-'(),.\u2013\u2014]+$/u;
 
 // Returns an empty state for a stack that has no names yet.
 function emptyState() {
-  return { names: {}, redirects: {}, pending: null };
+  return { names: {}, parents: {}, parentOf: {}, redirects: {}, pending: null };
 }
 
+const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
 // Checks that a state read from S3 has the expected shape. Returns true or false.
+// parents and parentOf may be missing in files written before subcategories existed.
 function isValidState(s) {
-  const obj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-  return obj(s) && obj(s.names) && obj(s.redirects) && (s.pending === null || obj(s.pending));
+  return isObj(s) && isObj(s.names) && isObj(s.redirects) && (s.pending === null || isObj(s.pending))
+    && (s.parents === undefined || isObj(s.parents)) && (s.parentOf === undefined || isObj(s.parentOf));
+}
+
+// Fills in parts missing from older files and turns an old single rename ({ from, to, name })
+// into the current form. Input: a valid state. Returns a new state.
+function normalizeState(s) {
+  const out = { names: { ...s.names }, parents: { ...(s.parents || {}) }, parentOf: { ...(s.parentOf || {}) }, redirects: { ...s.redirects }, pending: s.pending };
+  if (out.pending && !out.pending.moves && out.pending.from) {
+    const { from, to, name, merge, by, at } = out.pending;
+    const names = { ...out.names, [to]: name };
+    delete names[from];
+    out.pending = { moves: [{ from, to }], after: { names, parents: out.parents, parentOf: out.parentOf }, merge, by, at };
+  }
+  return out;
+}
+
+// Whether a folder is being moved by the waiting rename. Inputs: state and folder.
+function isMoving(state, folder) {
+  return Boolean(state.pending && (state.pending.moves || []).some((m) => m.from === folder || m.to === folder));
+}
+
+// The link of a category (its folder) for a display name. Under a parent, the folder is made from
+// both names, so "Kids" under "Birthday Cakes" gets birthday-cakes-kids (FR-46).
+// Inputs: name, parent display name or null, current folder, folders in use. Returns the folder.
+function folderIn(name, parentName, current, taken) {
+  return folderFor(parentName ? `${parentName} ${name}` : name, current, taken);
+}
+
+// The full shown name of a category: "Birthday Cakes › Kids" for a subcategory, its name otherwise.
+function pathOf(folder, state) {
+  const p = state.parentOf && state.parentOf[folder];
+  return p && state.parents[p] ? `${state.parents[p].name} \u203a ${titleOf(folder, state)}` : titleOf(folder, state);
+}
+
+// Applies a finished waiting rename: the state saved with it, plus a redirect for every moved folder.
+// Input: state with pending. Returns a new state with pending cleared.
+// pending.links lists extra old-to-new links without files, such as a renamed parent's own link.
+function applyPending(state) {
+  const { moves, after, links = [] } = state.pending;
+  let redirects = { ...state.redirects };
+  for (const m of [...moves, ...links]) redirects = addRedirect(redirects, m.from, m.to);
+  return { names: after.names, parents: after.parents, parentOf: after.parentOf, redirects, pending: null };
+}
+
+// Copies the parts of a state that a change works on, so the change can be built without touching
+// the original. Input: state. Returns { names, parents, parentOf }.
+function draft(state) {
+  return { names: { ...state.names }, parents: JSON.parse(JSON.stringify(state.parents)), parentOf: { ...state.parentOf } };
+}
+
+// Builds the parent list for catalogue.json, from the categories that hold photos.
+// Inputs: catalogue categories [{ name, title?, count, photos }] and the state.
+// Returns [{ name, title, count, cover, children: [folder] }] sorted by title, children sorted by
+// title too (FR-47). Parents whose subcategories hold no photos are left out, like empty categories.
+function buildParents(categories, state) {
+  const byFolder = new Map(categories.map((c) => [c.name, c]));
+  const out = [];
+  for (const [link, p] of Object.entries(state.parents || {})) {
+    const children = Object.entries(state.parentOf || {})
+      .filter(([folder, parent]) => parent === link && byFolder.has(folder))
+      .map(([folder]) => byFolder.get(folder))
+      .sort((a, b) => titleOf(a.name, state).localeCompare(titleOf(b.name, state)));
+    if (children.length === 0) continue;
+    out.push({
+      name: link,
+      title: p.name,
+      count: children.reduce((n, c) => n + c.count, 0),
+      cover: children[0].photos[0].thumb,
+      children: children.map((c) => c.name),
+    });
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
 // Tidies and checks a display name. Input: any value. Returns { name } or { error }.
@@ -112,6 +191,6 @@ function remapCodes(codeState, from, to) {
 }
 
 module.exports = {
-  NAME_MAX, emptyState, isValidState, cleanName, toFolder, titleOf, folderFor,
-  addRedirect, liveRedirects, planMove, remapCodes,
+  NAME_MAX, emptyState, isValidState, normalizeState, isMoving, cleanName, toFolder, titleOf, folderFor,
+  folderIn, pathOf, applyPending, draft, buildParents, addRedirect, liveRedirects, planMove, remapCodes,
 };

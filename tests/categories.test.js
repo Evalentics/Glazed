@@ -101,3 +101,72 @@ test('cake pages use the category display name, escaped', () => {
   assert.match(html, /&larr; More Eggless \/ Jain &amp; &lt;Kids&gt;<\/a>/);
   assert.match(html, /<h1>Eggless \/ Jain &amp; &lt;Kids&gt; cake<\/h1>/);
 });
+
+// ---------- Parents and subcategories (FR-46 to FR-48) ----------
+
+test('a subcategory folder is made from the parent and its own name', () => {
+  assert.equal(cats.folderIn('Kids', 'Birthday Cakes', null, new Set()), 'birthday-cakes-kids');
+  assert.equal(cats.folderIn('Kids', null, null, new Set()), 'kids');
+  assert.equal(cats.folderIn('Kids', 'Theme Cakes', null, new Set()), 'theme-cakes-kids');
+});
+
+test('pathOf shows the parent for subcategories only', () => {
+  const s = { ...cats.emptyState(), names: { 'birthday-cakes-kids': 'Kids', plain: 'Plain' }, parents: { 'birthday-cakes': { name: 'Birthday Cakes' } }, parentOf: { 'birthday-cakes-kids': 'birthday-cakes' } };
+  assert.equal(cats.pathOf('birthday-cakes-kids', s), 'Birthday Cakes \u203a Kids');
+  assert.equal(cats.pathOf('plain', s), 'Plain');
+});
+
+test('an old single rename is read in the new form', () => {
+  const old = { names: { a: 'A' }, redirects: {}, pending: { from: 'a', to: 'b', name: 'B', merge: false, by: 'x', at: 't' } };
+  assert.equal(cats.isValidState(old), true);
+  const s = cats.normalizeState(old);
+  assert.deepEqual(s.pending.moves, [{ from: 'a', to: 'b' }]);
+  assert.deepEqual(s.pending.after.names, { b: 'B' });
+  assert.deepEqual(s.parents, {});
+  assert.equal(cats.isMoving(s, 'a') && cats.isMoving(s, 'b') && !cats.isMoving(s, 'c'), true);
+});
+
+test('applyPending applies the saved state and redirects every moved folder and link', () => {
+  const s = {
+    ...cats.emptyState(),
+    pending: {
+      moves: [{ from: 'birthday-kids', to: 'party-kids' }],
+      links: [{ from: 'birthday', to: 'party' }],
+      after: { names: { 'party-kids': 'Kids' }, parents: { party: { name: 'Party' } }, parentOf: { 'party-kids': 'party' } },
+    },
+  };
+  const out = cats.applyPending(s);
+  assert.equal(out.pending, null);
+  assert.deepEqual(out.redirects, { 'birthday-kids': 'party-kids', birthday: 'party' });
+  assert.deepEqual(out.parentOf, { 'party-kids': 'party' });
+});
+
+test('buildParents groups, counts, sorts alphabetically and hides empty parents', () => {
+  const s = {
+    ...cats.emptyState(),
+    names: { 'b-zebra': 'Zebra', 'b-apple': 'Apple' },
+    parents: { b: { name: 'Birthday' }, a: { name: 'Anniversary' }, empty: { name: 'Empty' } },
+    parentOf: { 'b-zebra': 'b', 'b-apple': 'b', 'a-gold': 'a', gone: 'empty' },
+  };
+  const categories = [
+    { name: 'b-zebra', count: 2, photos: [{ thumb: 'thumbs/b-zebra/1.webp' }] },
+    { name: 'b-apple', count: 3, photos: [{ thumb: 'thumbs/b-apple/1.webp' }] },
+    { name: 'a-gold', count: 1, photos: [{ thumb: 'thumbs/a-gold/1.webp' }] },
+  ];
+  const parents = cats.buildParents(categories, s);
+  assert.deepEqual(parents.map((p) => p.title), ['Anniversary', 'Birthday']);
+  const b = parents[1];
+  assert.deepEqual(b.children, ['b-apple', 'b-zebra']);
+  assert.equal(b.count, 5);
+  assert.equal(b.cover, 'thumbs/b-apple/1.webp');
+});
+
+test('a parent link wins over an old redirect, so the old link opens the parent', () => {
+  assert.deepEqual(cats.liveRedirects({ 'birthday-cakes': 'birthday-cakes-classic' }, new Set(['birthday-cakes'])), {});
+});
+
+test('catalogue carries the parent of each subcategory', () => {
+  const cat = buildCatalogue([{ category: 'b-kids', id: 'aaaaaa01', uploadedAt: 'x' }], '1', { 'b-kids': 'Kids' }, {}, { 'b-kids': 'b' });
+  assert.equal(cat.categories[0].parent, 'b');
+  assert.equal(sameContent({ ...cat, parents: [] }, { ...cat, parents: [{ name: 'b' }] }), false);
+});

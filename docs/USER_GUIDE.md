@@ -26,6 +26,7 @@ If the temporary password has expired, ask your super admin to send a new one.
 1. Under **Upload photos**, pick a **Category**:
    - **Existing:** choose it from the list.
    - **New:** type its name, for example `Eggless / Jain | Kids`. Below the box you see the web link it will get. Names can be up to 40 characters with letters (Hindi and Marathi too), digits, spaces and `/ | & - ' ( ) , .`
+   - **Parent category** (optional, for a new category): put it under a parent such as "Birthday Cakes", or choose **+ New parent category…** and type the parent's name. See section 5.
 2. Drag photos onto the box, or press **Choose photos**. JPEG, PNG or WebP, up to 10 MB each. You can choose many at once.
 3. Each photo appears as a card with a preview. You can fill in, all optional:
    - **Cake name**, for example "Chocolate truffle cake"
@@ -59,9 +60,22 @@ When a customer asks about a cake, type its code (or just `0012`) or part of its
 
 ## 5. Categories
 
+Categories can be grouped under a **parent category**, for example "Birthday Cakes" with "Kids" and "Adults". There are only these 2 levels. A parent holds categories, not photos.
+
+### The Categories tab
+Open **Categories** at the top. It shows each parent with its categories, then the categories without a parent, all in A to Z order.
+
+- **New parent category:** type a name and press **Create**. It appears on the website once one of its categories has photos.
+- **Rename / move:** rename a category, or choose another **Parent category** (or "No parent") to move it.
+- **Move into a subcategory:** for a category without a parent. It becomes a parent with the same name and link, and its photos move into a new category inside it, "Classic" unless you type another name. Use this when a category has grown and you want to split it.
+- **Rename** a parent: its categories move with it. Old links keep working.
+- **Remove** a parent: no photos are deleted. Its categories become normal categories named "Parent / Child", for example "Birthday Cakes / Kids".
+
+While photos move (up to a minute), the buttons wait and a message says so.
+
 ### Renaming
-1. In the photo list, choose the category in the category filter.
-2. Press **Rename category**, type the new name and press **Save**.
+1. In the Categories tab press **Rename / move** on the category. Or, in the photo list, choose the category in the category filter and press **Rename category**.
+2. Type the new name and press **Save**.
 
 - If only the wording changes (for example "Wedding cake" to "Wedding Cake"), it is done at once.
 - If the web link changes, the photos move to the new place. This takes up to a minute; while it runs, uploads and changes in that category wait. Cake codes, cake pages and details stay the same, and old links to the category keep working.
@@ -79,7 +93,8 @@ Each photo card shows **Order taps**, for example "Order taps: 14 (3 in 30 days)
 
 ## 7. What visitors see
 
-- **Home page:** one card per category.
+- **Home page:** one card per parent category and per category without a parent, A to Z.
+- **Parent category:** one card per category inside it, A to Z. Each category page has a link back to its parent.
 - **Category:** a grid of photos with name, price and code. Tapping a photo opens it large with the description and two buttons:
   - **Order on WhatsApp** opens WhatsApp with a message to your shop: "Hi Raasa Bake, I'd like to order this cake: Chocolate Truffle (RB-0002)" and a link to the cake. The customer only presses send.
   - **Share** sends the cake's link to anyone, using the phone's share menu.

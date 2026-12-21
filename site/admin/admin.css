@@ -239,3 +239,14 @@ textarea {
 .link-preview { min-height: 1.2em; font-weight: 600; word-break: break-all; }
 .link-preview.bad { color: #8a1c12; }
 .photo-filters #rename-start { margin: 0; }
+
+/* Categories tab: each parent with its subcategories, then categories without a parent (FR-46 to FR-48). */
+.tree-parent { border: 1px solid #eee3d3; border-radius: 8px; padding: 0.75rem 1rem; margin-top: 1rem; }
+.tree-parent h3 { margin: 0; font-size: 1.1rem; }
+.tree-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.tree-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.tree-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding: 0.5rem 0; border-top: 1px solid #f3ece1; }
+.tree-name { font-weight: 600; }
+.tree-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+.tree-actions .button { margin: 0; padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+#new-parent-name-row { margin-top: 0.5rem; }

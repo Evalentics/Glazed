@@ -40,6 +40,7 @@ aws cognito-idp admin-delete-user --user-pool-id us-east-1_IyN4o5JaC --username 
 | `sold-out-order-taps.js` | Sold out toggle and order tap counts; removes its taps | admin email, password |
 | `description-box.js` | 4-line description box, 1000 limit and counter (saves nothing) | admin email, password |
 | `category-rename.js` | Category names, rename, merge, redirects | admin email, password |
+| `subcategories.js` | Parents, subcategories, parent pages, nest, parent rename and removal, moving between parents; cleans `data/categories.json` | admin email, password |
 | `rename-guard.js` | Changes refused while a category moves; restores `data/categories.json` | admin email, password |
 | `timing.js` | Time from upload to the photo in `catalogue.json` | none |
 

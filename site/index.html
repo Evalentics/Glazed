@@ -27,9 +27,16 @@
       <ul id="category-list" class="card-grid"></ul>
     </section>
 
-    <!-- One category: grid of thumbnails -->
-    <section id="category-view" aria-labelledby="category-title" hidden>
+    <!-- A parent category: one card per subcategory (FR-47) -->
+    <section id="parent-view" aria-labelledby="parent-title" hidden>
       <a class="back-link" href="#">&larr; All categories</a>
+      <h1 id="parent-title" tabindex="-1"></h1>
+      <ul id="subcategory-list" class="card-grid"></ul>
+    </section>
+
+    <!-- One category: grid of thumbnails. A subcategory's back link goes to its parent. -->
+    <section id="category-view" aria-labelledby="category-title" hidden>
+      <a id="category-back" class="back-link" href="#">&larr; All categories</a>
       <h1 id="category-title" tabindex="-1"></h1>
       <p id="category-count" class="muted"></p>
       <ul id="photo-grid" class="photo-grid"></ul>
