@@ -38,6 +38,20 @@
   function showView(id) {
     for (const v of ['sign-in-view', 'new-password-view', 'console-view']) $(v).hidden = v !== id;
     $('account').hidden = id !== 'console-view';
+    $('app-version').hidden = id !== 'console-view' || !$('app-version-text').textContent;
+  }
+
+  // Writes the deployed version at the bottom of the console, for example "Glazed 1.2.0 ·
+  // Developed by Evalentics Pvt. Ltd". The commit and deploy time show on hover, focus or tap of
+  // the "i" button. "+ local changes" means the deploy was made from files not yet committed.
+  function showVersion() {
+    const b = cfg && cfg.build;
+    if (!b || !b.version) return;
+    const when = b.deployedAt ? new Date(b.deployedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'unknown';
+    $('app-version-text').textContent = `Glazed ${b.version}`;
+    $('build-details').textContent = `Commit ${b.commit}${b.dirty ? ' + local changes' : ''} \u00b7 Deployed ${when}`;
+    // Esc hides the details (WCAG 1.4.13); the CSS shows them while the button has focus.
+    $('build-info-button').addEventListener('keydown', (e) => { if (e.key === 'Escape') e.currentTarget.blur(); });
   }
 
   // Shows a message above the content. Inputs: text (empty hides it) and whether it is good news.
@@ -1341,6 +1355,7 @@
       showMessage('The admin console is not configured. Run scripts/deploy.ps1.');
       return;
     }
+    showVersion();
     state.pool = new Cognito.CognitoUserPool({ UserPoolId: cfg.userPoolId, ClientId: cfg.clientId });
     setUpSignIn();
     setUpUpload();

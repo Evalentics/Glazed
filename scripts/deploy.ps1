@@ -56,12 +56,26 @@ foreach ($o in ($raw | ConvertFrom-Json)) { $out[$o.OutputKey] = $o.OutputValue 
 $shared = node -e "const c=require('./src/shared/config');console.log(JSON.stringify({descriptionMax:c.photoDetails.descriptionMax,photoTypes:Object.keys(c.photo.contentTypes),photoMaxBytes:c.photo.maxBytes,categoryPattern:c.categoryPattern.source,assetTypes:Object.keys(c.asset.contentTypes),assetMaxBytes:c.asset.maxBytes,fontStacks:c.fonts,shrink:c.shrink,bulk:c.bulk,detailLimits:c.photoDetails}))"
 Assert-Ok 'Reading src/shared/config.js'
 
+# What is deployed, shown at the bottom of the admin console so issues can be traced to a release:
+# the version from package.json, the git commit, whether there were uncommitted changes, and when.
+$version = node -p "require('./package.json').version"
+Assert-Ok 'Reading package.json'
+$commit = git rev-parse --short HEAD 2>$null
+if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = 'unknown' }
+$dirty = [bool](git status --porcelain 2>$null | Where-Object { $_ -notmatch 'site/config\.js$' })
+
 $stackPart = [ordered]@{
   region     = $s.region
   userPoolId = $out.UserPoolId
   clientId   = $out.UserPoolClientId
   apiUrl     = $out.ApiUrl
-} | ConvertTo-Json -Compress
+  build      = [ordered]@{
+    version    = "$version".Trim()
+    commit     = "$commit".Trim()
+    dirty      = $dirty
+    deployedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  }
+} | ConvertTo-Json -Compress -Depth 3
 $configJs = "// Written by scripts/deploy.ps1 for stack $stack. Do not edit by hand.`n" +
   "window.GLAZED_CONFIG = Object.assign($stackPart, $shared);`n"
 [System.IO.File]::WriteAllText((Join-Path $repo 'site/config.js'), $configJs)
