@@ -150,3 +150,13 @@ There are 2 levels at most (FR-46). A parent holds subcategories only; it has no
 - The builder adds `parent` to each category in `catalogue.json` and a `parents` list built by `buildParents` in `src/shared/categories.js`: only parents whose subcategories hold photos, sorted by title, each with its subcategories sorted by title.
 - The public site shows parents and categories without a parent on the home page, a parent's subcategories at `/#<parent link>`, and links each subcategory back to its parent. A parent's link is never treated as an old link to redirect.
 - Cake pages show the path "Parent › Child" (`pathOf`).
+
+## Photo shrinking and zip import
+
+Both run in the admin console's browser; the server only sees normal uploads (FR-49 to FR-52).
+
+- **Shrinking** (`shrinkImage` in `site/admin/admin.js`): the photo is decoded with `createImageBitmap` (camera orientation applied), drawn on a canvas at most 2,500 pixels on the longest side, and saved as JPEG or WebP at quality 0.9, lowered if needed to fit 10 MB. Photos that are already small enough are sent unchanged. Every upload then saves its details file with `originalName`.
+- **Reading the zip** (`site/admin/bulk.js`): only the central directory at the end of the file is read first. Each photo is then read with `Blob.slice` and unpacked with the browser's `DecompressionStream('deflate-raw')`, and its CRC-32 is checked. A 2 GB zip therefore needs only a few MB of memory, and no third-party library or CSP change is needed. Zip64, UTF-8 names (flagged or not) and code page 437 names are read.
+- **Plan** (`planImport`): folders become parents and categories by name; existing ones are matched, never renamed. New folders get their links from `GET /categories/suggest` (with `parentName` for parents that do not exist yet), so the browser never makes folder names itself. Duplicates come from `GET /photos?names=1` for each existing category.
+- **Import** (`site/admin/admin-import.js`): new parents are created first (`POST /parents`). Then 3 photos at a time are unpacked, shrunk, uploaded with a presigned POST and given their details. A new category is named and put under its parent (`PUT /categories`) as soon as it holds its first photo. Afterwards the console polls `catalogue.json` for the cake codes and offers the results CSV.
+- **Why in the browser:** a server-side import would need the whole zip in S3, a Lambda with enough memory and time for 2 GB, and a job status API. In the browser, each photo goes through the same tested path as a normal upload, and the shop's own computer does the shrinking.

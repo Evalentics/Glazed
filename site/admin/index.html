@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Admin console: sign in, upload photos, list and delete them (FR-7 to FR-19, FR-24), and arrange
      categories under parent categories (#categories, FR-43 to FR-48).
-     Super admins also get the branding editor (#branding, FR-25 to FR-30) and user management (#users, FR-31). -->
+     Admins can also import a zip of photos (#import, FR-49 to FR-52). Super admins also get the branding editor (#branding, FR-25 to FR-30) and user management (#users, FR-31). -->
 <html lang="en" class="branding-pending">
 <head>
   <meta charset="utf-8">
@@ -14,7 +14,9 @@
   <script src="/config.js" defer></script>
   <script src="/branding.js" defer></script>
   <script src="/admin/vendor/amazon-cognito-identity.min.js" defer></script>
+  <script src="/admin/bulk.js" defer></script>
   <script src="/admin/admin.js" defer></script>
+  <script src="/admin/admin-import.js" defer></script>
   <script src="/admin/admin-branding.js" defer></script>
   <script src="/admin/admin-users.js" defer></script>
 </head>
@@ -62,6 +64,7 @@
       <nav class="tabs" aria-label="Admin sections">
         <a href="#photos" data-tab="photos">Photos</a>
         <a href="#categories" data-tab="categories">Categories</a>
+        <a href="#import" data-tab="import">Import zip</a>
         <a href="#branding" data-tab="branding" class="super-only" hidden>Branding</a>
         <a href="#users" data-tab="users" class="super-only" hidden>Users</a>
       </nav>
@@ -97,7 +100,7 @@
               <p>Drag photos here, or</p>
               <label for="file-input" class="button secondary">Choose photos</label>
               <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden">
-              <p class="hint">JPEG, PNG or WebP, up to 10 MB each. You can add a name and price to each photo before uploading, or later with Edit details.</p>
+              <p class="hint">JPEG, PNG or WebP, up to 50 MB each. Large photos are made smaller (2,500 pixels on the longest side) before they are sent, so uploads are quicker. You can add a name and price to each photo before uploading, or later with Edit details. Many photos with their details? Use <a href="#import">Import zip</a>.</p>
             </div>
           </form>
           <ul id="upload-list" class="upload-list" aria-live="polite"></ul>
@@ -215,6 +218,68 @@
             </div>
           </form>
         </dialog>
+
+      <!-- Zip import: category folders and an optional CSV of cake details, read in the browser (FR-49 to FR-52) -->
+      <div id="tab-import" data-panel="import" hidden>
+        <section class="panel" aria-labelledby="import-title">
+          <h1 id="import-title">Import a zip</h1>
+          <p>Put the photos in folders named after their categories, zip them, and choose the zip here. Folders that match existing categories are used as they are; other folders become new categories.</p>
+<pre class="import-example">cakes.zip
+├─ cakes.csv                   cake details (optional)
+├─ Wedding Cakes/              a category
+│  ├─ three-tier.jpg
+│  └─ rose-gold.jpg
+└─ Birthday Cakes/             a parent category
+   ├─ Kids/                    its categories
+   │  └─ unicorn.jpg
+   └─ Adults/
+      └─ truffle.jpg</pre>
+          <ul class="hint">
+            <li>A folder holds either photos or category folders, not both. Only these 2 levels.</li>
+            <li>The CSV has the columns <code>file, name, price, price_note, description, sold_out</code>. <code>file</code> is the photo's path in the zip, such as <code>Birthday Cakes/Kids/unicorn.jpg</code>, or just its file name when that is used only once. Save it from Excel as <strong>CSV UTF-8</strong>.</li>
+            <li>Up to 1,000 photos and 2 GB per zip. JPEG, PNG or WebP; large photos are made smaller first. A computer works best for big zips.</li>
+          </ul>
+          <div class="form-actions">
+            <label for="import-file" class="button">Choose zip file</label>
+            <input id="import-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" class="visually-hidden">
+            <button type="button" id="import-template" class="button secondary">Download CSV template</button>
+          </div>
+          <p id="import-status" class="muted" role="status" aria-live="polite"></p>
+
+          <div id="import-review" hidden>
+            <h2 id="import-review-title" tabindex="-1">Review</h2>
+            <p id="import-summary"></p>
+            <ul id="import-blocking" class="message import-blocking" role="alert" hidden></ul>
+            <div class="table-wrap">
+              <table class="users-table import-table">
+                <thead><tr><th scope="col">Category</th><th scope="col">Photos</th><th scope="col">What happens</th></tr></thead>
+                <tbody id="import-groups"></tbody>
+              </table>
+            </div>
+            <h3 id="import-problems-title">Problems</h3>
+            <ul id="import-problems" class="import-problems"></ul>
+            <p id="import-dups-row" hidden><label class="inline"><input id="import-skip-dups" type="checkbox" checked> <span id="import-dups-label"></span></label></p>
+            <div class="form-actions">
+              <button type="button" id="import-start" class="button">Import photos</button>
+              <button type="button" id="import-cancel" class="button secondary">Cancel</button>
+            </div>
+          </div>
+
+          <div id="import-progress" hidden>
+            <h2>Importing</h2>
+            <progress id="import-bar" max="100" value="0" aria-label="Import progress"></progress>
+            <p id="import-progress-text" aria-live="polite"></p>
+            <p id="import-live" class="muted" role="status"></p>
+            <ul id="import-failures" class="import-problems"></ul>
+            <div class="form-actions">
+              <button type="button" id="import-stop" class="button secondary">Stop</button>
+              <button type="button" id="import-retry" class="button" hidden>Retry failed</button>
+              <button type="button" id="import-results" class="button secondary">Download results (CSV)</button>
+            </div>
+            <p class="hint">Keep this page open until the import is done. The results list every file with its cake code.</p>
+          </div>
+        </section>
+      </div>
 
       <!-- Branding editor (super admins) -->
       <div id="tab-branding" data-panel="branding" hidden>

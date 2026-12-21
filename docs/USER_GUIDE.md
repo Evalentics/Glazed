@@ -27,7 +27,7 @@ If the temporary password has expired, ask your super admin to send a new one.
    - **Existing:** choose it from the list.
    - **New:** type its name, for example `Eggless / Jain | Kids`. Below the box you see the web link it will get. Names can be up to 40 characters with letters (Hindi and Marathi too), digits, spaces and `/ | & - ' ( ) , .`
    - **Parent category** (optional, for a new category): put it under a parent such as "Birthday Cakes", or choose **+ New parent category…** and type the parent's name. See section 5.
-2. Drag photos onto the box, or press **Choose photos**. JPEG, PNG or WebP, up to 10 MB each. You can choose many at once.
+2. Drag photos onto the box, or press **Choose photos**. JPEG, PNG or WebP, up to 50 MB each. You can choose many at once. Large photos are made smaller (2,500 pixels on the longest side) before they are sent; they still look sharp on any screen and upload much faster.
 3. Each photo appears as a card with a preview. You can fill in, all optional:
    - **Cake name**, for example "Chocolate truffle cake"
    - **Price in ₹**, whole rupees, for example `1200` or `1,200`
@@ -37,6 +37,29 @@ If the temporary password has expired, ask your super admin to send a new one.
 5. Each card shows its progress. When done it says "Live on the website as RB-0019", which is the cake's code. This takes about 30 seconds.
 
 A file that is too large or not a photo is marked in red and skipped. A wrong price stops the upload before anything is sent, so you can fix it.
+
+## 2a. Importing a zip
+
+For many photos at once, with their names and prices, open **Import zip**.
+
+1. Put the photos in folders named after their categories. For categories inside a parent, put those folders in a folder named after the parent:
+   ```
+   cakes.zip
+   ├─ cakes.csv            (optional)
+   ├─ Wedding Cakes/       three-tier.jpg, rose-gold.jpg
+   └─ Birthday Cakes/
+      ├─ Kids/             unicorn.jpg
+      └─ Adults/           truffle.jpg
+   ```
+   A folder holds either photos or category folders, not both. Folder names follow the same rules as category names. Folders with the name of an existing category add to it.
+2. Optional: press **Download CSV template**, open it in Excel, and fill in one line per photo: `file` (the photo's path in the zip, for example `Birthday Cakes/Kids/unicorn.jpg`, or just `unicorn.jpg` if no other photo has that name), `name`, `price`, `price_note`, `description`, `sold_out` (yes or no). Save it with **File > Save As > CSV UTF-8 (Comma delimited)**, so ₹ and Hindi or Marathi text come out right, and put it at the top of the zip.
+3. Make the zip (on Windows: right-click the folder > **Send to > Compressed (zipped) folder**; on a Mac: right-click > **Compress**).
+4. Press **Choose zip file**. The review shows each category, how many photos go in, what is new, and every problem, for example a photo not in a folder, a HEIC photo or a CSV line for a file that is not in the zip.
+5. If a photo with the same file name is already in that category, the review offers to skip it, so importing the same zip twice does not make copies.
+6. Press **Import N photos** and keep the page open. **Stop** finishes the photos in progress and stops. When it is done, **Retry failed** tries the failed ones again.
+7. Press **Download results** to get a list of every file with its new cake code, for example to update your price list.
+
+Up to 1,000 photos and 2 GB per zip. A computer is best for large zips. `samples/bulk-import-sample.zip` in the project is a small example.
 
 ## 3. Cake details
 
@@ -127,6 +150,8 @@ Super admin accounts are shown but can only be changed by the product owner.
 | The website still shows the old version | Wait a minute, then refresh. On a computer press Ctrl+F5 |
 | A new photo shows "Processing…" | It is being prepared; it appears within about 30 seconds |
 | "This category is being renamed" | Wait a minute and try again |
+| The import says the CSV is not UTF-8 | In Excel use File > Save As > "CSV UTF-8 (Comma delimited)", make the zip again |
+| A HEIC photo is not imported | On the iPhone choose Settings > Camera > Formats > Most Compatible, or export the photos as JPEG |
 | Forgot password | Ask the super admin to delete and re-add your account, which sends a new invitation. There is no "forgot password" link yet |
 | `https://…/admin` shows an error | Use `https://…/admin/` with the slash, or refresh; the short form redirects |
 | The Order button is missing | The cake is sold out, or no WhatsApp number is set in Branding |

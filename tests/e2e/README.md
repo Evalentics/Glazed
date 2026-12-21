@@ -41,6 +41,7 @@ aws cognito-idp admin-delete-user --user-pool-id us-east-1_IyN4o5JaC --username 
 | `description-box.js` | 4-line description box, 1000 limit and counter (saves nothing) | admin email, password |
 | `category-rename.js` | Category names, rename, merge, redirects | admin email, password |
 | `subcategories.js` | Parents, subcategories, parent pages, nest, parent rename and removal, moving between parents; cleans `data/categories.json` | admin email, password |
+| `bulk-import.js` | Photo shrinking, Import zip review, CSV details, results with codes, duplicates, non-UTF-8 CSV, template; cleans `data/categories.json`. Needs `scripts/lib/zipwriter.js`; set `GLAZED_ZIPWRITER` to its full path when the script is copied elsewhere | admin email, password |
 | `rename-guard.js` | Changes refused while a category moves; restores `data/categories.json` | admin email, password |
 | `timing.js` | Time from upload to the photo in `catalogue.json` | none |
 

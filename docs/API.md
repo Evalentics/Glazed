@@ -98,7 +98,7 @@ After the upload, the photo appears in `catalogue.json` within about a minute (s
 
 Lists original photos, newest first. Reads the bucket directly, so a photo shows here as soon as the upload finishes, before its thumbnail exists.
 
-Query: `category` (optional). Without it, photos of all categories are returned.
+Query: `category` (optional). Without it, photos of all categories are returned. `names=1` (only with `category`) adds `originalName` to each photo: the name of the file it was uploaded from, or `null` (FR-51). The zip import uses it to spot duplicates; it reads one small file per photo.
 
 ```
 GET /photos?category=wedding
@@ -123,7 +123,7 @@ Response `200`:
 
 Cake codes (FR-37) are not returned here. They are given by the catalogue builder and published in `catalogue.json` as `code`, for example `"code": "RB-0012"`. The admin console reads them from there. Each cake's page is `/cake/<code>/` (FR-38). There is no API for codes; they cannot be set or changed by hand.
 
-Errors: `400` when `category` breaks the naming rule.
+Errors: `400` when `category` breaks the naming rule, or `names=1` is sent without a category.
 
 ## DELETE /photos
 
@@ -177,6 +177,8 @@ The details reach `catalogue.json`, and so the public site, through the same reb
 
 Errors: `400` with every problem in one message, for example `{ "error": "Price must be a whole number of rupees from 1 to 10,00,000" }`, and `404` when the photo does not exist.
 
+
+`originalName` (optional, up to 200 characters) is the name of the uploaded file. Any folder part is removed. It is stored in the details file but never copied to `catalogue.json` or cake pages (FR-51). When a request has no `originalName`, the stored one is kept, so editing details does not lose it.
 ## GET /branding (super admin)
 
 Returns the saved settings, the product defaults (for "Reset to defaults") and the font choices.
@@ -337,7 +339,7 @@ Shows which folder and link a display name gives, before anything is saved (FR-4
 GET /categories/suggest?name=Eggless%20%2F%20Jain%20%7C%20Kids&current=eggless-cakes
 ```
 
-`current` is the folder being renamed, if any, so a category with a numbered folder (`category-3`) keeps it when renamed to another non-Latin name. `parent` is a parent's link: the folder is then made from both names, for example `parent=birthday-cakes&name=Kids` gives `birthday-cakes-kids`. With `kind=parent` the name is checked as a new or renamed parent (`current` is then the parent's link).
+`current` is the folder being renamed, if any, so a category with a numbered folder (`category-3`) keeps it when renamed to another non-Latin name. `parent` is a parent's link, or `parentName` the name of a parent that does not exist yet (used by the zip import's review): the folder is then made from both names, for example `parent=birthday-cakes&name=Kids` gives `birthday-cakes-kids`. With `kind=parent` the name is checked as a new or renamed parent (`current` is then the parent's link).
 
 Response `200`:
 

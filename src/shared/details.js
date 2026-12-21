@@ -50,7 +50,19 @@ function normalize(input) {
   }
   // Stored only when true, so an available cake with no other details stores nothing.
   if (src.soldOut === true) details.soldOut = true;
+  // The uploaded file's own name, without any folder, kept privately to spot duplicate uploads
+  // (FR-51). It is never copied into catalogue.json or cake pages.
+  const original = text(src.originalName, 'Original file name', lim.originalNameMax, false, errors);
+  if (original) details.originalName = original.split(/[\\/]/).pop();
   return { details, errors };
+}
+
+// The details visitors may see, without private fields such as originalName.
+// Input: details object. Returns a new object.
+function publicDetails(d) {
+  const rest = { ...(d || {}) };
+  delete rest.originalName;
+  return rest;
 }
 
 // Whether a details object has anything in it. Used to delete the file instead of storing "{}".
@@ -58,4 +70,4 @@ function isEmpty(details) {
   return Object.keys(details).length === 0;
 }
 
-module.exports = { normalize, isEmpty };
+module.exports = { normalize, isEmpty, publicDetails };

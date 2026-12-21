@@ -37,9 +37,28 @@ async function listOriginals(prefix) {
   return photos;
 }
 
+// Reads a photo's details file. Input: S3 key. Returns the stored object, or {} when there is none.
+async function readMeta(Key) {
+  try {
+    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key }));
+    return JSON.parse(await res.Body.transformToString());
+  } catch (err) {
+    if (err.name === 'NoSuchKey') return {};
+    throw err;
+  }
+}
+
+// How many details files are read at the same time for GET /photos?names=1.
+const PARALLEL_READS = 16;
+
 // GET /photos?category=x. Without a category, all photos are returned. Newest first.
+// With names=1 and a category, each photo also gets originalName, the name of the file it was
+// uploaded from, so the zip import can spot duplicates (FR-51). It reads one file per photo, so it
+// is only allowed for one category at a time.
 async function listPhotos(event) {
   const category = event.queryStringParameters?.category;
+  const withNames = event.queryStringParameters?.names === '1';
+  if (withNames && !category) return http.error(400, 'names=1 needs a category');
   if (category !== undefined && !isValidCategory(category)) {
     return http.error(400, 'Category must be 2 to 30 lowercase letters, digits or hyphens');
   }
@@ -52,6 +71,14 @@ async function listPhotos(event) {
       thumbUrl: '/' + keys.thumbKey(p.category, p.id),
       uploadedAt: p.uploadedAt,
     }));
+  if (withNames) {
+    for (let i = 0; i < photos.length; i += PARALLEL_READS) {
+      await Promise.all(photos.slice(i, i + PARALLEL_READS).map(async (p) => {
+        const meta = await readMeta(keys.metaKey(p.category, p.id));
+        p.originalName = typeof meta.originalName === 'string' ? meta.originalName : null;
+      }));
+    }
+  }
   return http.json(200, { photos });
 }
 
@@ -82,9 +109,10 @@ async function deletePhoto(event) {
   return http.empty(204);
 }
 
-// PUT /photos/meta with { category, id, name, description, price, priceNote } (FR-34).
-// Saves the details file; the catalogue builder copies it into catalogue.json within about 30 seconds.
-// Sending all fields empty removes the details.
+// PUT /photos/meta with { category, id, name, description, price, priceNote, soldOut, originalName? }
+// (FR-34, FR-51). Saves the details file; the catalogue builder copies it into catalogue.json within
+// about 30 seconds. Sending all fields empty removes the details. A stored originalName is kept when
+// the request has none, so editing details never loses it.
 async function setDetails(event) {
   const body = http.readJson(event);
   const { category, id } = body;
@@ -99,6 +127,10 @@ async function setDetails(event) {
   if (!exists) return http.error(404, 'Photo not found');
 
   const Key = keys.metaKey(category, id);
+  if (body.originalName === undefined) {
+    const stored = details.normalize({ originalName: (await readMeta(Key)).originalName }).details.originalName;
+    if (stored) values.originalName = stored;
+  }
   if (details.isEmpty(values)) {
     await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: [{ Key }], Quiet: true } }));
   } else {
@@ -121,13 +153,7 @@ async function setSoldOut(event) {
   if (!exists) return http.error(404, 'Photo not found');
 
   const Key = keys.metaKey(category, id);
-  let current = {};
-  try {
-    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key }));
-    current = JSON.parse(await res.Body.transformToString());
-  } catch (err) {
-    if (err.name !== 'NoSuchKey') throw err;
-  }
+  const current = await readMeta(Key);
   const { details: values, errors } = details.normalize({ ...current, soldOut });
   if (errors.length > 0) return http.error(400, errors.join('. '));
   if (details.isEmpty(values)) {

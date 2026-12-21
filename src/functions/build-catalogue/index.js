@@ -19,7 +19,7 @@ const { CloudFrontClient, CreateInvalidationCommand } = require('@aws-sdk/client
 const config = require('../../shared/config');
 const keys = require('../../shared/keys');
 const { planSync, buildCatalogue, sameContent } = require('../../shared/catalogue');
-const { normalize: normalizeDetails } = require('../../shared/details');
+const { normalize: normalizeDetails, publicDetails } = require('../../shared/details');
 const codes = require('../../shared/codes');
 const cakePage = require('../../shared/cakepage');
 const cats = require('../../shared/categories');
@@ -109,7 +109,8 @@ async function readJson(key) {
 }
 
 // Reads one photo's details file and checks it again, so a bad file can never break the catalogue.
-// Input: S3 key. Returns the details object, or undefined when it cannot be read or is not valid.
+// Input: S3 key. Returns the public details (private fields such as originalName removed, FR-51),
+// or undefined when the file cannot be read or is not valid.
 async function readDetails(key) {
   try {
     const { details, errors } = normalizeDetails(await readJson(key));
@@ -117,7 +118,7 @@ async function readDetails(key) {
       console.warn(`Ignoring invalid details in ${key}: ${errors.join('. ')}`);
       return undefined;
     }
-    return details;
+    return publicDetails(details);
   } catch (err) {
     console.error(`Failed to read details ${key}: ${err.message}`);
     return undefined;

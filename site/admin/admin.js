@@ -1064,12 +1064,63 @@
     updateUploadButton();
   }
 
-  // Checks a file in the browser before asking the server (FR-14). Returns an error message or null.
+  // Checks a file in the browser before asking the server (FR-14). Photos larger than the upload
+  // limit are allowed here, because they are shrunk first (FR-49). Returns an error message or null.
   function checkFile(file) {
     if (!cfg.photoTypes.includes(file.type)) return 'Not allowed: only JPEG, PNG and WebP photos can be uploaded.';
-    if (file.size > cfg.photoMaxBytes) return `Too large: the limit is ${formatSize(cfg.photoMaxBytes)}.`;
+    if (file.size > SHRINK.inputMaxBytes) return `Too large: the limit is ${formatSize(SHRINK.inputMaxBytes)}.`;
     if (file.size === 0) return 'This file is empty.';
     return null;
+  }
+
+  // Photo shrinking settings from src/shared/config.js through config.js (FR-49).
+  const SHRINK = (cfg && cfg.shrink) || { maxSide: 2500, inputMaxBytes: 50 * 1024 * 1024, quality: 0.9 };
+
+  // Draws a photo smaller on a canvas and returns it as a Blob, or null when the browser cannot
+  // write that type. Inputs: bitmap, size, type and quality.
+  async function drawSmaller(bitmap, size, type, quality) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, size.width, size.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+    canvas.width = 0;
+    canvas.height = 0;
+    return blob && blob.type === type ? blob : null;
+  }
+
+  // Shrinks a photo in the browser so its longest side is at most SHRINK.maxSide pixels (FR-49).
+  // Photos that are already small enough and within the upload limit are sent unchanged, so they
+  // lose no quality. JPEG stays JPEG; PNG and WebP become WebP, which keeps transparency and is
+  // much smaller. Browsers that cannot write WebP (older Safari) get JPEG.
+  // Input: File. Returns a File. Throws an Error with a message for people when it cannot be read.
+  async function shrinkImage(file) {
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      throw new Error('This photo could not be read. It may be damaged, or not really a JPEG, PNG or WebP file.');
+    }
+    try {
+      const size = window.GlazedBulk.shrinkSize(bitmap.width, bitmap.height, SHRINK.maxSide);
+      if (!size.resize && file.size <= cfg.photoMaxBytes) return file;
+      const wanted = file.type === 'image/jpeg' ? ['image/jpeg'] : ['image/webp', 'image/jpeg'];
+      for (const quality of [SHRINK.quality, 0.8, 0.7]) {
+        for (const type of wanted) {
+          const blob = await drawSmaller(bitmap, size, type, quality);
+          if (blob && blob.size <= cfg.photoMaxBytes) {
+            const ext = cfg.photoTypes.includes(type) ? { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' }[type] : 'jpg';
+            return new File([blob], file.name.replace(/\.[^.]*$/, '') + `.${ext}`, { type });
+          }
+          if (blob) break;
+        }
+      }
+      throw new Error(`This photo is still larger than ${formatSize(cfg.photoMaxBytes)} after shrinking. Please save it smaller and try again.`);
+    } finally {
+      bitmap.close();
+    }
   }
 
   // Sends one file to S3 with the presigned POST, reporting progress. Resolves when S3 accepts it.
@@ -1105,11 +1156,13 @@
   // only after S3 has the photo, because details without a photo are removed by the catalogue builder.
   // Returns { id, row } for the catalogue wait, or null when the photo was not uploaded.
   async function uploadOne(item, category) {
-    const { file } = item;
     item.bar.hidden = false;
-    item.status.textContent = 'Uploading 0%';
+    item.status.textContent = 'Preparing…';
     let id;
+    let file;
     try {
+      file = await shrinkImage(item.file);
+      item.status.textContent = 'Uploading 0%';
       const res = await api('POST', '/upload-url', { category, contentType: file.type, fileSize: file.size });
       if (res.status !== 200) { finishCard(item, (res.data && res.data.error) || 'The upload was refused.', false); return null; }
       await postToS3(res.data, file, (pct) => { item.bar.value = pct; item.status.textContent = `Uploading ${pct}%`; });
@@ -1121,20 +1174,26 @@
     item.bar.value = 100;
     const row = { done: (text) => finishCard(item, text, true) };
 
-    if (!item.details.empty) {
-      item.status.textContent = 'Uploaded. Saving details…';
-      try {
-        const res = await api('PUT', '/photos/meta', { category, id, ...item.details.values });
-        if (res.status === 200) {
-          state.savedDetails.set(`${category}/${id}`, res.data.details);
-        } else {
-          finishCard(item, `Uploaded, but the details were not saved: ${(res.data && res.data.error) || 'please try again'}. Use Edit details on the photo.`, false);
-          return { id, row: { done: () => {} } };
-        }
-      } catch (err) {
-        finishCard(item, 'Uploaded, but the details were not saved. Use Edit details on the photo.', false);
-        return { id, row: { done: () => {} } };
+    // Details are always saved, because they also keep the file's own name for spotting duplicate
+    // uploads later (FR-51). The name is private and never shown on the website. Without details,
+    // a failure here only loses the duplicate check, so the photo still counts as uploaded.
+    item.status.textContent = item.details.empty ? 'Uploaded. Finishing…' : 'Uploaded. Saving details…';
+    let saved = false;
+    let reason = 'please try again';
+    try {
+      const res = await api('PUT', '/photos/meta', { category, id, ...item.details.values, originalName: item.file.name });
+      if (res.status === 200) {
+        saved = true;
+        state.savedDetails.set(`${category}/${id}`, res.data.details);
+      } else if (res.data && res.data.error) {
+        reason = res.data.error;
       }
+    } catch {
+      // Handled below.
+    }
+    if (!saved && !item.details.empty) {
+      finishCard(item, `Uploaded, but the details were not saved: ${reason}. Use Edit details on the photo.`, false);
+      return { id, row: { done: () => {} } };
     }
     row.done('Uploaded. Preparing the photo…');
     return { id, row };
@@ -1281,7 +1340,11 @@
   }
 
   // Helpers for admin-branding.js and admin-users.js, so they share one session and API client.
-  window.GlazedAdmin = { api, showMessage, displayName, formatSize, postToS3, registerTab, config: cfg };
+  // admin-import.js also uses the photo shrinking, the category list and the photo list reload.
+  window.GlazedAdmin = {
+    api, showMessage, displayName, formatSize, postToS3, registerTab, config: cfg,
+    shrinkImage, loadCategoryInfo, categoryInfo: () => state.catInfo, reload: () => loadPhotos(),
+  };
 
   // DOMContentLoaded fires after every deferred script has run, so all tabs are registered
   // before a saved session opens the console.

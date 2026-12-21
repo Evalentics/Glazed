@@ -90,7 +90,7 @@ async function getCategories() {
   return http.json(200, { categories, parents, renaming: state.pending ? state.pending.moves : null });
 }
 
-// GET /categories/suggest?name=..&current=..&parent=..&kind=parent
+// GET /categories/suggest?name=..&current=..&parent=..&parentName=..&kind=parent
 // Shows the link a name gives and whether it is in use, before anything is saved (FR-43, FR-46).
 async function suggest(event) {
   const q = event.queryStringParameters || {};
@@ -104,7 +104,14 @@ async function suggest(event) {
   }
   const parent = q.parent && state.parents[q.parent] ? q.parent : null;
   const current = isValidCategory(q.current) ? q.current : null;
-  const folder = cats.folderIn(clean.name, parent ? state.parents[parent].name : null, current, taken);
+  // parentName: a parent that does not exist yet, for the zip import's review (FR-50).
+  let parentName = parent ? state.parents[parent].name : null;
+  if (!parentName && q.parentName) {
+    const p = cats.cleanName(q.parentName);
+    if (p.error) return http.error(400, p.error);
+    parentName = p.name;
+  }
+  const folder = cats.folderIn(clean.name, parentName, current, taken);
   const photos = counts.get(folder) || 0;
   return http.json(200, {
     name: clean.name, folder, exists: photos > 0, photos,
