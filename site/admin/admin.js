@@ -293,6 +293,7 @@
     $('details-thumb').src = photo.thumbUrl;
     $('d-name').value = d.name || '';
     $('d-description').value = d.description || '';
+    state.updateDescriptionCount();
     $('d-price').value = typeof d.price === 'number' ? String(d.price) : '';
     $('d-priceNote').value = d.priceNote || '';
     $('d-soldOut').checked = Boolean(d.soldOut);
@@ -401,6 +402,7 @@
 
   // Wires up the details dialog. Esc and Cancel close it without saving.
   function setUpDetails() {
+    state.updateDescriptionCount = addCounter($('d-description'));
     $('details-form').addEventListener('submit', saveDetails);
     $('details-cancel').addEventListener('click', () => $('details-dialog').close());
     $('details-dialog').addEventListener('close', () => {
@@ -554,6 +556,30 @@
     return { name };
   }
 
+  // Longest cake description, from src/shared/config.js through config.js (FR-34).
+  const DESCRIPTION_MAX = (cfg && cfg.descriptionMax) || 1000;
+
+  // Adds a "120 / 1000" counter under a textarea, read out by screen readers when it changes.
+  // Returns a function that refreshes it, for when the value is set by code.
+  function addCounter(textarea) {
+    textarea.maxLength = DESCRIPTION_MAX;
+    const counter = document.createElement('p');
+    counter.className = 'char-count';
+    counter.setAttribute('aria-live', 'polite');
+    if (!textarea.id) textarea.id = `ta-${Math.random().toString(36).slice(2)}`;
+    counter.id = `${textarea.id}-count`;
+    textarea.setAttribute('aria-describedby', counter.id);
+    const update = () => {
+      const n = textarea.value.length;
+      counter.textContent = `${n} / ${DESCRIPTION_MAX}`;
+      counter.classList.toggle('near', n >= DESCRIPTION_MAX * 0.9);
+    };
+    textarea.addEventListener('input', update);
+    textarea.after(counter);
+    update();
+    return update;
+  }
+
   // Makes a labelled input or textarea for a staged photo card. Inputs: card number, field key,
   // label text, and attributes. Returns { wrap, input }.
   function detailField(n, key, label, attrs) {
@@ -616,9 +642,10 @@
         name: detailField(n, 'name', 'Cake name', { type: 'text', maxlength: '60', placeholder: 'optional' }),
         price: detailField(n, 'price', 'Price in ₹', { type: 'text', inputmode: 'numeric', maxlength: '9', placeholder: 'optional' }),
         priceNote: detailField(n, 'priceNote', 'Price note', { type: 'text', maxlength: '20', placeholder: 'e.g. per kg' }),
-        description: detailField(n, 'description', 'Description', { rows: '2', maxlength: '300', placeholder: 'optional' }),
+        description: detailField(n, 'description', 'Description', { rows: '4', maxlength: String(DESCRIPTION_MAX), placeholder: 'optional' }),
       };
       item.inputs = { name: f.name.input, price: f.price.input, priceNote: f.priceNote.input, description: f.description.input };
+      addCounter(f.description.input);
       fields.append(f.name.wrap, f.price.wrap, f.priceNote.wrap, f.description.wrap);
       item.el.append(fields);
     }

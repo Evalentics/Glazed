@@ -28,7 +28,8 @@ test('price accepts numbers and rupee strings, whole rupees only', () => {
 
 test('limits and types are enforced', () => {
   assert.match(details.normalize({ name: 'x'.repeat(61) }).errors.join(), /Name is longer than 60/);
-  assert.match(details.normalize({ description: 'x'.repeat(301) }).errors.join(), /Description is longer than 300/);
+  assert.equal(details.normalize({ description: 'x'.repeat(1000) }).errors.length, 0);
+  assert.match(details.normalize({ description: 'x'.repeat(1001) }).errors.join(), /Description is longer than 1000/);
   assert.match(details.normalize({ name: 42 }).errors.join(), /Name must be text/);
   assert.match(details.normalize({ priceNote: 'per kg' }).errors.join(), /needs a price/);
 });

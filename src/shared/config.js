@@ -70,7 +70,7 @@ module.exports = {
   // Optional details per photo: name, description and price in whole rupees (FR-34).
   photoDetails: {
     nameMax: 60,
-    descriptionMax: 300,
+    descriptionMax: 1000,
     priceNoteMax: 20,
     priceMax: 1000000,
   },

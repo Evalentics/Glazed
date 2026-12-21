@@ -95,7 +95,7 @@ Initial users:
 - FR-33: Defaults ship with the product, so a new customer deployment works before any customization.
 
 ### 5.6 Cake details (admins)
-- FR-34: An admin can give each photo an optional cake name (up to 60 characters), description (up to 300, line breaks kept), price in whole Indian rupees (1 to 10,00,000) and short price note (up to 20, for example "per kg" or "onwards"; only with a price). Clearing every field removes the details. Details can be entered for each photo before it is uploaded, or later from the photo list, and are validated on the server.
+- FR-34: An admin can give each photo an optional cake name (up to 60 characters), description (up to 1,000, line breaks kept, with a character counter in the admin console), price in whole Indian rupees (1 to 10,00,000) and short price note (up to 20, for example "per kg" or "onwards"; only with a price). Clearing every field removes the details. Details can be entered for each photo before it is uploaded, or later from the photo list, and are validated on the server.
 - FR-35: The public category grid shows the name and price under each thumbnail, and the lightbox shows name, price and description. Prices use Indian grouping, for example "₹1,25,000". Photos without details look as before.
 - FR-36: A photo's name is used as its alt text when it has one. Deleting a photo deletes its details. Changed details appear on the public site within about 30 seconds, through the same catalogue rebuild as uploads.
 

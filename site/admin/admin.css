@@ -230,3 +230,7 @@ textarea {
 /* Order tap counts on each photo card, admins only (FR-42). */
 .admin-photos .photo-taps { font-size: 0.8rem; }
 .admin-photos .sold-out { margin: 0.15rem 0; }
+
+/* Character counter under description boxes. */
+.char-count { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--color-muted); text-align: right; }
+.char-count.near { color: #8a1c12; font-weight: 600; }

@@ -161,7 +161,7 @@ Request:
 | Field | Rule |
 |---|---|
 | `name` | Up to 60 characters |
-| `description` | Up to 300 characters. Line breaks are kept |
+| `description` | Up to 1000 characters. Line breaks are kept. Link previews show the first 200 |
 | `price` | Whole rupees, 1 to 1000000. A number, or a string such as `"1,250"`. Empty for no price |
 | `priceNote` | Up to 20 characters, for example `per kg` or `onwards`. Only allowed with a price |
 

@@ -154,7 +154,9 @@ a { color: var(--color-primary); }
 .lightbox-figure figcaption p { margin: 0.2rem 0; }
 .lightbox-name { font-family: var(--font-heading); font-size: 1.25rem; font-weight: bold; }
 .lightbox-price { font-size: 1.1rem; font-weight: 600; }
-.lightbox-description { white-space: pre-line; line-height: 1.4; }
+/* Descriptions can be up to 1,000 characters, so a long one scrolls instead of pushing the photo
+   off the screen. The figure ignores clicks (so the dark area closes the dialog); this takes them back. */
+.lightbox-description { white-space: pre-line; line-height: 1.4; max-height: 22vh; overflow-y: auto; pointer-events: auto; text-align: left; }
 .lightbox-count { opacity: 0.75; margin-top: 0.4rem !important; }
 
 /* Name and price under a thumbnail in the category grid (FR-35). */
