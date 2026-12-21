@@ -38,6 +38,19 @@
   function showView(id) {
     for (const v of ['sign-in-view', 'new-password-view', 'console-view']) $(v).hidden = v !== id;
     $('account').hidden = id !== 'console-view';
+    $('app-version').hidden = id !== 'console-view' || !$('app-version').textContent;
+  }
+
+  // Writes the deployed version at the bottom of the console, for example
+  // "Glazed 1.1.0 · f5ff094 · deployed 21 Dec 2026, 21:45". "+ local changes" means the deploy
+  // was made from files not yet committed, so the commit alone does not describe it.
+  function showVersion() {
+    const b = cfg && cfg.build;
+    if (!b || !b.version) return;
+    const when = b.deployedAt ? new Date(b.deployedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const el = $('app-version');
+    el.textContent = `Glazed ${b.version} \u00b7 ${b.commit}${b.dirty ? ' + local changes' : ''}${when ? ` \u00b7 deployed ${when}` : ''}`;
+    el.title = `Version ${b.version}, commit ${b.commit}${b.deployedAt ? `, deployed ${b.deployedAt}` : ''}`;
   }
 
   // Shows a message above the content. Inputs: text (empty hides it) and whether it is good news.
@@ -1341,6 +1354,7 @@
       showMessage('The admin console is not configured. Run scripts/deploy.ps1.');
       return;
     }
+    showVersion();
     state.pool = new Cognito.CognitoUserPool({ UserPoolId: cfg.userPoolId, ClientId: cfg.clientId });
     setUpSignIn();
     setUpUpload();

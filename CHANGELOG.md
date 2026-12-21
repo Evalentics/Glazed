@@ -2,6 +2,11 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- The admin console shows the deployed version, git commit and deploy date at the bottom of every page after sign-in. `scripts/deploy.ps1` writes them into `config.js` from `package.json` and git.
+
 ## [1.1.0] - 2026-12-21
 
 Parent categories and subcategories (M11), photo shrinking and zip import (M12). Verified on the Raasa Bake stack: unit tests 94/94, live tests `subcategories.js` 34/34 and `bulk-import.js` 29/29. Existing data needs no change; `data/categories.json` from v1.0 is read as it is.

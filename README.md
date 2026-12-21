@@ -63,6 +63,8 @@ Deploy the stack and the site:
 
 The script builds and deploys the stack, writes `site/config.js` from the stack outputs and `src/shared/config.js`, uploads the site and clears the CloudFront cache. To upload only site changes (HTML, CSS, JavaScript), add `-SiteOnly`.
 
+Each deploy also records what was deployed: the version from `package.json`, the git commit, and the date. The admin console shows it at the bottom of every page after sign-in, for example `Glazed 1.1.0 · f5ff094 · deployed 21 Dec 2026, 21:45`. "+ local changes" after the commit means the deploy included files that were not committed. To release a new version, raise `version` in `package.json` and add it to `CHANGELOG.md`, commit, tag it (`git tag -a v1.2.0`), then deploy.
+
 Do not upload the site with `aws s3 sync --delete`. `catalogue.json` sits in the same folder, is written by the catalogue Lambda and is not in Git.
 
 Check a deployed stack (read-only):
