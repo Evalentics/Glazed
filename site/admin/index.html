@@ -87,10 +87,14 @@
               <p>Drag photos here, or</p>
               <label for="file-input" class="button secondary">Choose photos</label>
               <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden">
-              <p class="hint">JPEG, PNG or WebP, up to 10 MB each.</p>
+              <p class="hint">JPEG, PNG or WebP, up to 10 MB each. You can add a name and price to each photo before uploading, or later with Edit details.</p>
             </div>
           </form>
           <ul id="upload-list" class="upload-list" aria-live="polite"></ul>
+          <div id="upload-actions" class="form-actions" hidden>
+            <button type="button" id="upload-start" class="button">Upload photos</button>
+            <button type="button" id="upload-clear" class="button secondary">Clear</button>
+          </div>
           <p id="processing" class="muted" role="status"></p>
         </section>
 

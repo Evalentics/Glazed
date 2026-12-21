@@ -63,3 +63,4 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Admin console: details on each photo card and an edit form
 - [x] Public site: name and price in the grid, full details in the lightbox, name as alt text
 - [x] Live end-to-end check (25/25) and docs
+- [x] Enter details while uploading: review cards with preview, Upload button, details saved after each upload (live check 18/18)

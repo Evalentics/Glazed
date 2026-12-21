@@ -14,7 +14,12 @@
 
   // savedDetails: details saved in this session, by "category/id", shown until the catalogue catches up.
   // editing: the photo whose details form is open.
-  const state = { pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null };
+  // staged: photos chosen but not uploaded yet; finished: cards of the last upload, kept until new
+  // photos are chosen; stageCount: makes unique input ids; uploading: true while an upload runs.
+  const state = {
+    pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null,
+    staged: [], finished: [], stageCount: 0, uploading: false,
+  };
 
   // Tabs other scripts add, for example admin-branding.js. Each entry: { superOnly, activate }.
   const tabs = { photos: { superOnly: false, activate: () => {} } };
@@ -291,26 +296,40 @@
     $('d-name').focus();
   }
 
+  // Reads and checks detail inputs, used by the edit form and the upload cards. The server checks
+  // everything again (FR-34). Input: { name, description, price, priceNote } input elements.
+  // Returns { values, empty } or { error, field } with the input to focus.
+  function readDetailInputs(inputs) {
+    const priceRaw = inputs.price.value.replace(/[,\s₹]/g, '');
+    if (priceRaw && !/^[1-9][0-9]*$/.test(priceRaw)) {
+      return { error: 'Please enter the price as a whole number of rupees, for example 1200.', field: inputs.price };
+    }
+    if (inputs.priceNote.value.trim() && !priceRaw) {
+      return { error: 'A price note needs a price.', field: inputs.price };
+    }
+    const values = {
+      name: inputs.name.value,
+      description: inputs.description.value,
+      price: priceRaw ? Number(priceRaw) : '',
+      priceNote: inputs.priceNote.value,
+    };
+    const empty = !values.name.trim() && !values.description.trim() && values.price === '' && !values.priceNote.trim();
+    return { values, empty };
+  }
+
   // Saves the details form through the API and updates the list (FR-34).
   async function saveDetails(e) {
     e.preventDefault();
     const { photo } = state.editing;
     const error = $('details-error');
-    const priceRaw = $('d-price').value.replace(/[,\s₹]/g, '');
-    if (priceRaw && !/^[1-9][0-9]*$/.test(priceRaw)) {
-      error.textContent = 'Please enter the price as a whole number of rupees, for example 1200.';
+    const read = readDetailInputs({ name: $('d-name'), description: $('d-description'), price: $('d-price'), priceNote: $('d-priceNote') });
+    if (read.error) {
+      error.textContent = read.error;
       error.hidden = false;
-      $('d-price').focus();
+      read.field.focus();
       return;
     }
-    const body = {
-      category: photo.category,
-      id: photo.id,
-      name: $('d-name').value,
-      description: $('d-description').value,
-      price: priceRaw ? Number(priceRaw) : '',
-      priceNote: $('d-priceNote').value,
-    };
+    const body = { category: photo.category, id: photo.id, ...read.values };
     const button = e.submitter || $('details-form').querySelector('button[type="submit"]');
     button.disabled = true;
     try {
@@ -455,26 +474,106 @@
     return { name };
   }
 
-  // Adds a row for one file to the upload list. Returns functions to update its progress and state.
-  function uploadRow(file) {
-    const item = document.createElement('li');
+  // Makes a labelled input or textarea for a staged photo card. Inputs: card number, field key,
+  // label text, and attributes. Returns { wrap, input }.
+  function detailField(n, key, label, attrs) {
+    const wrap = document.createElement('div');
+    wrap.className = `field field-${key}`;
+    const lab = document.createElement('label');
+    lab.htmlFor = `u${n}-${key}`;
+    lab.textContent = label;
+    const input = document.createElement(attrs.rows ? 'textarea' : 'input');
+    input.id = `u${n}-${key}`;
+    for (const [k, v] of Object.entries(attrs)) input.setAttribute(k, v);
+    wrap.append(lab, input);
+    return { wrap, input };
+  }
+
+  // Adds a card for one chosen file to the review list: preview, optional details and a Remove
+  // button (FR-34). Invalid files get a card with the reason and are never uploaded.
+  // Returns the staged item.
+  function stageFile(file) {
+    const n = ++state.stageCount;
+    const item = { file, problem: checkFile(file), url: null, el: document.createElement('li') };
+    item.el.className = item.problem ? 'staged error' : 'staged';
+
+    const head = document.createElement('div');
+    head.className = 'staged-head';
+    if (!item.problem) {
+      // A local preview, so the admin can see which cake they are naming. Needs img-src blob: in the CSP.
+      item.url = URL.createObjectURL(file);
+      const img = document.createElement('img');
+      img.className = 'staged-thumb';
+      img.src = item.url;
+      img.alt = '';
+      head.append(img);
+    }
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = `${file.name} (${formatSize(file.size)})`;
-    const bar = document.createElement('progress');
-    bar.max = 100;
-    bar.value = 0;
-    bar.setAttribute('aria-label', `Upload progress for ${file.name}`);
-    const status = document.createElement('span');
-    status.className = 'state';
-    status.textContent = 'Waiting…';
-    item.append(name, bar, status);
-    $('upload-list').append(item);
-    return {
-      progress: (pct) => { bar.value = pct; status.textContent = `Uploading ${pct}%`; },
-      done: (text) => { bar.value = 100; status.textContent = text; item.className = 'done'; },
-      fail: (text) => { bar.hidden = true; status.textContent = text; item.className = 'error'; },
-    };
+    item.remove = document.createElement('button');
+    item.remove.type = 'button';
+    item.remove.className = 'button secondary';
+    item.remove.textContent = 'Remove';
+    item.remove.setAttribute('aria-label', `Remove ${file.name}`);
+    item.remove.addEventListener('click', () => unstage(item));
+    head.append(name, item.remove);
+
+    item.bar = document.createElement('progress');
+    item.bar.max = 100;
+    item.bar.value = 0;
+    item.bar.hidden = true;
+    item.bar.setAttribute('aria-label', `Upload progress for ${file.name}`);
+    item.status = document.createElement('p');
+    item.status.className = 'state';
+    item.status.textContent = item.problem || '';
+    item.el.append(head);
+
+    if (!item.problem) {
+      const fields = document.createElement('div');
+      fields.className = 'staged-fields';
+      const f = {
+        name: detailField(n, 'name', 'Cake name', { type: 'text', maxlength: '60', placeholder: 'optional' }),
+        price: detailField(n, 'price', 'Price in ₹', { type: 'text', inputmode: 'numeric', maxlength: '9', placeholder: 'optional' }),
+        priceNote: detailField(n, 'priceNote', 'Price note', { type: 'text', maxlength: '20', placeholder: 'e.g. per kg' }),
+        description: detailField(n, 'description', 'Description', { rows: '2', maxlength: '300', placeholder: 'optional' }),
+      };
+      item.inputs = { name: f.name.input, price: f.price.input, priceNote: f.priceNote.input, description: f.description.input };
+      fields.append(f.name.wrap, f.price.wrap, f.priceNote.wrap, f.description.wrap);
+      item.el.append(fields);
+    }
+    item.el.append(item.bar, item.status);
+    $('upload-list').append(item.el);
+    return item;
+  }
+
+  // Takes a file off the review list and frees its preview.
+  function unstage(item) {
+    if (item.url) URL.revokeObjectURL(item.url);
+    item.el.remove();
+    state.staged = state.staged.filter((s) => s !== item);
+    updateUploadButton();
+  }
+
+  // Shows the Upload button with the number of photos ready, or hides it when there are none.
+  function updateUploadButton() {
+    const ready = state.staged.filter((s) => !s.problem).length;
+    $('upload-actions').hidden = state.staged.length === 0;
+    $('upload-start').disabled = ready === 0 || state.uploading;
+    $('upload-start').textContent = ready === 1 ? 'Upload 1 photo' : `Upload ${ready} photos`;
+    $('upload-clear').disabled = state.uploading;
+  }
+
+  // Adds chosen or dropped files to the review list. Cards left from an earlier upload are cleared first.
+  function addFiles(fileList) {
+    if (state.uploading) { showMessage('Please wait until the current upload has finished.'); return; }
+    if (state.finished.length) {
+      for (const item of state.finished) { if (item.url) URL.revokeObjectURL(item.url); item.el.remove(); }
+      state.finished = [];
+    }
+    for (const file of fileList) state.staged.push(stageFile(file));
+    showMessage('');
+    updateUploadButton();
   }
 
   // Checks a file in the browser before asking the server (FR-14). Returns an error message or null.
@@ -507,41 +606,97 @@
     });
   }
 
-  // Uploads one file: checks it, asks for a link, sends it. Returns the new photo id, or null on error.
-  async function uploadOne(file, category) {
-    const row = uploadRow(file);
-    const problem = checkFile(file);
-    if (problem) { row.fail(problem); return null; }
-
-    try {
-      const res = await api('POST', '/upload-url', { category, contentType: file.type, fileSize: file.size });
-      if (res.status !== 200) { row.fail((res.data && res.data.error) || 'The upload was refused.'); return null; }
-      await postToS3(res.data, file, row.progress);
-      row.done('Uploaded. Preparing the photo…');
-      return { id: res.data.key.split('/')[2].split('.')[0], row };
-    } catch (err) {
-      row.fail(err.message === 'signed out' ? 'Signed out before the upload finished.' : err.message);
-      return null;
-    }
+  // Marks a staged card as finished, good or bad. Inputs: item, message, and whether it worked.
+  function finishCard(item, text, ok) {
+    item.status.textContent = text;
+    item.el.classList.add(ok ? 'done' : 'error');
+    if (!ok) item.bar.hidden = true;
   }
 
-  // Uploads a set of files, a few at a time, then waits for them to appear in the catalogue (FR-13, FR-24).
-  async function uploadFiles(fileList) {
-    const files = [...fileList];
-    if (files.length === 0) return;
+  // Uploads one staged photo, then saves its details if any were entered. The details are saved
+  // only after S3 has the photo, because details without a photo are removed by the catalogue builder.
+  // Returns { id, row } for the catalogue wait, or null when the photo was not uploaded.
+  async function uploadOne(item, category) {
+    const { file } = item;
+    item.bar.hidden = false;
+    item.status.textContent = 'Uploading 0%';
+    let id;
+    try {
+      const res = await api('POST', '/upload-url', { category, contentType: file.type, fileSize: file.size });
+      if (res.status !== 200) { finishCard(item, (res.data && res.data.error) || 'The upload was refused.', false); return null; }
+      await postToS3(res.data, file, (pct) => { item.bar.value = pct; item.status.textContent = `Uploading ${pct}%`; });
+      id = res.data.key.split('/')[2].split('.')[0];
+    } catch (err) {
+      finishCard(item, err.message === 'signed out' ? 'Signed out before the upload finished.' : err.message, false);
+      return null;
+    }
+    item.bar.value = 100;
+    const row = { done: (text) => finishCard(item, text, true) };
+
+    if (!item.details.empty) {
+      item.status.textContent = 'Uploaded. Saving details…';
+      try {
+        const res = await api('PUT', '/photos/meta', { category, id, ...item.details.values });
+        if (res.status === 200) {
+          state.savedDetails.set(`${category}/${id}`, res.data.details);
+        } else {
+          finishCard(item, `Uploaded, but the details were not saved: ${(res.data && res.data.error) || 'please try again'}. Use Edit details on the photo.`, false);
+          return { id, row: { done: () => {} } };
+        }
+      } catch (err) {
+        finishCard(item, 'Uploaded, but the details were not saved. Use Edit details on the photo.', false);
+        return { id, row: { done: () => {} } };
+      }
+    }
+    row.done('Uploaded. Preparing the photo…');
+    return { id, row };
+  }
+
+  // Uploads every valid staged photo with its details, a few at a time, then waits for them to
+  // appear in the catalogue (FR-13, FR-24, FR-34).
+  async function uploadFiles() {
+    const items = state.staged.filter((s) => !s.problem);
+    if (items.length === 0) return;
     const category = chosenCategory();
     if (category.error) { showMessage(category.error); return; }
+
+    // Check every card first, so a typo in one price does not leave half the photos uploaded.
+    for (const item of items) {
+      item.details = readDetailInputs(item.inputs);
+      if (item.details.error) {
+        item.status.textContent = item.details.error;
+        item.el.classList.add('invalid');
+        item.details.field.focus();
+        showMessage(`Please fix the details of ${item.file.name}.`);
+        return;
+      }
+      item.el.classList.remove('invalid');
+      item.status.textContent = '';
+    }
     showMessage('');
+
+    state.uploading = true;
+    for (const item of state.staged) {
+      item.remove.disabled = true;
+      for (const input of Object.values(item.inputs || {})) input.disabled = true;
+    }
+    updateUploadButton();
 
     const results = [];
     let next = 0;
     async function worker() {
-      while (next < files.length) {
-        const file = files[next++];
-        results.push(await uploadOne(file, category.name));
+      while (next < items.length) {
+        const item = items[next++];
+        results.push(await uploadOne(item, category.name));
       }
     }
-    await Promise.all(Array.from({ length: Math.min(PARALLEL_UPLOADS, files.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(PARALLEL_UPLOADS, items.length) }, worker));
+
+    // The cards stay visible with their result until new photos are chosen.
+    state.finished = state.staged;
+    state.staged = [];
+    state.uploading = false;
+    updateUploadButton();
 
     const uploaded = results.filter(Boolean);
     if (uploaded.length === 0) return;
@@ -587,7 +742,7 @@
       radio.addEventListener('change', updateCategoryMode);
     }
     $('file-input').addEventListener('change', (e) => {
-      uploadFiles(e.target.files);
+      addFiles(e.target.files);
       e.target.value = '';
     });
     const zone = $('drop-zone');
@@ -596,8 +751,10 @@
     zone.addEventListener('drop', (e) => {
       e.preventDefault();
       zone.classList.remove('dragging');
-      uploadFiles(e.dataTransfer.files);
+      addFiles(e.dataTransfer.files);
     });
+    $('upload-start').addEventListener('click', uploadFiles);
+    $('upload-clear').addEventListener('click', () => { for (const item of [...state.staged]) unstage(item); });
     $('filter-category').addEventListener('change', renderPhotos);
   }
 
