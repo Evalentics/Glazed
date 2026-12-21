@@ -293,6 +293,7 @@ glazed/
 Open questions: none.
 
 Resolved:
+- FR-24 stays at 30 seconds and the 5-second batching window stays (decided after M9). Measured photos reach the console in about 20 to 30 seconds, which is borderline but accepted. Turning batching off would save at most about 5 seconds, because most of the delay is AWS delivering the S3 event before the rebuild starts, and it would cause many more rebuilds and cache clears on bulk uploads.
 - Batching window lowered from 30 to 5 seconds (NFR-15). Measured on the live stack: with 30 seconds a new photo reached the admin console after about 48 seconds, and with 10 seconds after 20 to 29 seconds, which breaks or nearly breaks FR-24 (30 seconds). Rebuilds only process new photos and never overlap, so extra runs from a bulk upload are cheap.
 - Deployment model: one stack per customer (accepted).
 - First customer: Raasa Bake. `CustomerName` parameter value is `raasa-bake`. Stack name `glazed-raasa-bake`. Resource names derive from it, with the account ID appended where global uniqueness is needed (for example the S3 bucket `glazed-raasa-bake-897768184156`). Default business name in `branding.json` is "Raasa Bake".
