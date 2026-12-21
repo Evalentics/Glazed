@@ -91,3 +91,21 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Public site: display names everywhere, old links redirect
 - [x] Admin console: display name for new categories with link preview, Rename category dialog with merge warning
 - [x] Live end-to-end check (22/24, the 2 misses were test timing; busy guard then checked separately 6/6) and docs
+
+## M11 Parent categories and subcategories
+- [x] Parents, subcategory links and the waiting-change format with several moves (`src/shared/categories.js`, `src/shared/categorystore.js`), unit tests (76 in total)
+- [x] New `categories` Lambda for all category routes, including `POST /categories/nest` and `/parents`; category routes removed from `photos`
+- [x] Catalogue builder: several moves per change, `parent` on each category, `parents` in `catalogue.json`, cake pages with "Parent › Child"
+- [x] Public site: parent cards on the home page, parent page with alphabetical subcategory cards, back link to the parent
+- [x] Admin console: Categories tab (create, rename, remove parents, move into a subcategory), parent picker in Rename and Upload
+- [x] Live end-to-end check `tests/e2e/subcategories.js` (34/34) and docs
+
+## M12 Photo shrinking and zip import
+- [x] Settings in `src/shared/config.js` (`shrink`, `bulk`, `originalNameMax`) passed to the browser by `deploy.ps1`
+- [x] Original file name kept privately in the details file; `GET /photos?names=1`; never copied to `catalogue.json` or cake pages
+- [x] `parentName` option for `GET /categories/suggest`
+- [x] Shrinking to 2,500 px in the browser for every upload (`site/admin/admin.js`)
+- [x] Zip reading without a library (central directory, zip64, UTF-8 and code page 437 names, CRC check), layout rules, CSV parsing and checks, import plan, duplicate check, CSV template and results (`site/admin/bulk.js`), unit tests (93 in total)
+- [x] Import zip tab: review, progress, Stop, Retry failed, results download (`site/admin/admin-import.js`)
+- [x] Sample zip `samples/bulk-import-sample.zip` made by `scripts/make-sample-zip.js`
+- [x] Live end-to-end check `tests/e2e/bulk-import.js` (29/29) and docs

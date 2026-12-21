@@ -571,30 +571,11 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
               Resource: !Sub '${SiteBucket.Arn}/meta/*'
-            # Category names and waiting renames (FR-43 to FR-45). The files are moved by the builder.
+            # Reads the waiting rename, to refuse photo changes in a category that is moving (FR-44).
             - Effect: Allow
-              Action: [s3:GetObject, s3:PutObject]
+              Action: s3:GetObject
               Resource: !Sub '${SiteBucket.Arn}/data/categories.json'
-            # Starts a rebuild after a rename or a new name.
-            - Effect: Allow
-              Action: sqs:SendMessage
-              Resource: !GetAtt CatalogueQueue.Arn
-      Environment:
-        Variables:
-          CATALOGUE_QUEUE_URL: !Ref CatalogueQueue
       Events:
-        Suggest:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref AdminApi
-            Method: GET
-            Path: /categories/suggest
-        Rename:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref AdminApi
-            Method: PUT
-            Path: /categories
         SetSoldOut:
           Type: HttpApi
           Properties:
@@ -705,6 +686,61 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             MaximumBatchingWindowInSeconds: 5
             # No ScalingConfig: Lambda refuses a MaximumConcurrency above the reserved concurrency (1),
             # and the reserved concurrency already limits the queue to one run at a time.
+
+  CategoriesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-categories'
+      RetentionInDays: 14
+
+  # Category names, renames, merges, parents and subcategories for all admins (FR-43 to FR-48).
+  # Only writes data/categories.json; the folder moves are done by the catalogue builder.
+  CategoriesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: CategoriesLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-categories'
+      Handler: functions/categories/index.handler
+      Environment:
+        Variables:
+          CATALOGUE_QUEUE_URL: !Ref CatalogueQueue
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+              Condition:
+                StringLike:
+                  s3:prefix: ['originals/*', 'data/categories.json']
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${SiteBucket.Arn}/data/categories.json'
+            # Starts a rebuild after a change.
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt CatalogueQueue.Arn
+      Events:
+        List:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: GET, Path: /categories }
+        Suggest:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: GET, Path: /categories/suggest }
+        Update:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: PUT, Path: /categories }
+        Nest:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: POST, Path: /categories/nest }
+        CreateParent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: POST, Path: /parents }
+        RenameParent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: PUT, Path: /parents }
+        DeleteParent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AdminApi, Method: DELETE, Path: /parents }
 
   OrdersLogGroup:
     Type: AWS::Logs::LogGroup

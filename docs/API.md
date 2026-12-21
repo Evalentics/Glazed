@@ -32,7 +32,8 @@ Errors are JSON: `{ "error": "<message>" }`. Messages are safe to show to the us
 | `PUT /photos/meta`, `PATCH /photos/meta` | yes | yes | 403 |
 | `GET /order-stats` | yes | yes | 403 |
 | `POST /order-tap` | public, no sign-in | | |
-| `GET /categories/suggest`, `PUT /categories` | yes | yes | 403 |
+| `GET /categories`, `GET /categories/suggest`, `PUT /categories`, `POST /categories/nest` | yes | yes | 403 |
+| `POST /parents`, `PUT /parents`, `DELETE /parents` | yes | yes | 403 |
 | `GET /branding`, `PUT /branding`, `POST /branding/asset-url` | 403 | yes | 403 |
 | `GET /users`, `POST /users`, `PATCH /users`, `DELETE /users` | 403 | yes | 403 |
 
@@ -97,7 +98,7 @@ After the upload, the photo appears in `catalogue.json` within about a minute (s
 
 Lists original photos, newest first. Reads the bucket directly, so a photo shows here as soon as the upload finishes, before its thumbnail exists.
 
-Query: `category` (optional). Without it, photos of all categories are returned.
+Query: `category` (optional). Without it, photos of all categories are returned. `names=1` (only with `category`) adds `originalName` to each photo: the name of the file it was uploaded from, or `null` (FR-51). The zip import uses it to spot duplicates; it reads one small file per photo.
 
 ```
 GET /photos?category=wedding
@@ -122,7 +123,7 @@ Response `200`:
 
 Cake codes (FR-37) are not returned here. They are given by the catalogue builder and published in `catalogue.json` as `code`, for example `"code": "RB-0012"`. The admin console reads them from there. Each cake's page is `/cake/<code>/` (FR-38). There is no API for codes; they cannot be set or changed by hand.
 
-Errors: `400` when `category` breaks the naming rule.
+Errors: `400` when `category` breaks the naming rule, or `names=1` is sent without a category.
 
 ## DELETE /photos
 
@@ -176,6 +177,8 @@ The details reach `catalogue.json`, and so the public site, through the same reb
 
 Errors: `400` with every problem in one message, for example `{ "error": "Price must be a whole number of rupees from 1 to 10,00,000" }`, and `404` when the photo does not exist.
 
+
+`originalName` (optional, up to 200 characters) is the name of the uploaded file. Any folder part is removed. It is stored in the details file but never copied to `catalogue.json` or cake pages (FR-51). When a request has no `originalName`, the stored one is kept, so editing details does not lose it.
 ## GET /branding (super admin)
 
 Returns the saved settings, the product defaults (for "Reset to defaults") and the font choices.
@@ -312,15 +315,31 @@ Order tap counts for the admin console. Admins and super admins only.
 
 `recent` covers the last 30 days. Cakes without taps are left out. The counts are read by listing `orders/`, which is fine for tens of thousands of taps; beyond that, monthly summary files would be needed.
 
+All category routes are served by the `categories` Lambda (FR-43 to FR-48).
+
+## GET /categories
+
+Everything the console needs to show and change categories. Admins and super admins.
+
+```json
+{
+  "categories": [{ "folder": "birthday-cakes-kids", "name": "Kids", "parent": "birthday-cakes", "photos": 4 }],
+  "parents": [{ "link": "birthday-cakes", "name": "Birthday Cakes", "children": ["birthday-cakes-kids"] }],
+  "renaming": null
+}
+```
+
+Only folders that hold photos are listed under `categories`. `renaming` is the list of folder moves still running (`[{ from, to, photos }]`), or `null`.
+
 ## GET /categories/suggest
 
-Shows which folder and link a display name gives, before anything is saved (FR-43). Admins and super admins.
+Shows which folder and link a display name gives, before anything is saved (FR-43, FR-46). Admins and super admins.
 
 ```
 GET /categories/suggest?name=Eggless%20%2F%20Jain%20%7C%20Kids&current=eggless-cakes
 ```
 
-`current` is the folder being renamed, if any, so a category with a numbered folder (`category-3`) keeps it when renamed to another non-Latin name.
+`current` is the folder being renamed, if any, so a category with a numbered folder (`category-3`) keeps it when renamed to another non-Latin name. `parent` is a parent's link, or `parentName` the name of a parent that does not exist yet (used by the zip import's review): the folder is then made from both names, for example `parent=birthday-cakes&name=Kids` gives `birthday-cakes-kids`. With `kind=parent` the name is checked as a new or renamed parent (`current` is then the parent's link).
 
 Response `200`:
 
@@ -328,22 +347,50 @@ Response `200`:
 { "name": "Eggless / Jain | Kids", "folder": "eggless-jain-kids", "exists": false, "photos": 0, "title": "Eggless / Jain | Kids" }
 ```
 
-When `exists` is true, the folder already holds `photos` photos under the display name `title`, so saving would merge. `400` with the reason when the name is not allowed, for example `{ "error": "Category names may use letters, digits, spaces and / | & - ' ( ) , . only" }`.
+When `exists` is true, the folder already holds `photos` photos under the display name `title`, so saving would merge. `usedBy` is `"category"`, `"parent"` (the name belongs to a parent and cannot be used for a category) or `null`. `400` with the reason when the name is not allowed, for example `{ "error": "Category names may use letters, digits, spaces and / | & - ' ( ) , . only" }`.
 
 ## PUT /categories
 
-Names, renames or merges a category (FR-43 to FR-45). Admins and super admins.
+Names, renames, merges or moves a category (FR-43 to FR-46). Admins and super admins.
 
-Request: `{ "folder": "wedding-cake", "name": "Wedding & Anniversary", "merge": false }`
+Request: `{ "folder": "wedding-cake", "name": "Wedding & Anniversary", "parent": null, "merge": false }`
+
+`parent`: leave it out to keep the current parent, `null` for the top level, or a parent's link to move the category under it. Moving to another parent changes the folder, so the photos move.
 
 | Response | Meaning |
 |---|---|
 | `200 { status: "saved", folder, name }` | Only the wording changed; the folder is the same. Visible in about 30 seconds |
 | `202 { status: "renaming", from, folder, name, photos }` | The folder changes. The move is queued for the catalogue builder and usually finishes within seconds to a minute |
 | `409 { error, merge: { into, intoName, photos, existing } }` | The new folder already holds photos. Send again with `"merge": true` to merge |
-| `409 { error }` | Another rename is running, or photos with the same id exist in both categories |
-| `400`, `404` | Bad name, or no such category |
+| `409 { error }` | Another change is running, the name belongs to a parent, or photos with the same id exist in both categories |
+| `400`, `404` | Bad name or parent, or no such category |
 
 During a move, `POST /upload-url`, `PUT` and `PATCH /photos/meta` and `DELETE /photos` for the two categories return `409` with "This category is being renamed. Please try again in a minute."
 
 After a rename, `catalogue.json` has the category under its new `name` with a `title`, and `redirects` maps old folders to new ones, for example `{ "wedding-cake": "wedding-and-anniversary" }`. Cake codes and `/cake/<code>/` pages do not change.
+
+## POST /categories/nest
+
+Turns a top-level category that holds photos into a parent with the same name and link, and moves its photos into a new subcategory (FR-48).
+
+Request: `{ "folder": "birthday-cakes", "child": "Classic" }`. Response `202 { status: "renaming", from, folder, parent, name, photos }`, for example `folder` `birthday-cakes-classic`. `409` when the category is already a subcategory (only 2 levels), the child name is in use, or another change is running.
+
+## POST /parents
+
+Creates an empty parent (FR-46). It shows on the site once one of its subcategories holds photos.
+
+Request: `{ "name": "Birthday Cakes" }`. Response `200 { status: "saved", link, name }`. `409` when a category or parent already uses the link.
+
+## PUT /parents
+
+Renames a parent (FR-47). Its link and every subcategory's folder are made from the new name, so the subcategories move with it; cake codes stay the same and old links redirect.
+
+Request: `{ "link": "birthday-cakes", "name": "Celebration Cakes" }`. Response `200` when nothing moves, or `202 { status: "renaming", from, link, name, photos }`. `404` for an unknown parent, `409` for a clash or another change running.
+
+## DELETE /parents
+
+Removes a parent without deleting photos (FR-47). Each subcategory becomes a top-level category named "Parent / Child", for example "Birthday Cakes / Kids". Its folder usually stays the same, so nothing moves.
+
+Request: `{ "link": "birthday-cakes" }`. Response `200`, or `202` when a folder changes. `404` for an unknown parent.
+
+In `catalogue.json`, each category in a parent has `parent` set to the parent's link, and `parents` lists the parents that hold photos: `[{ name, title, count, cover, children }]`, sorted by title, with `children` sorted by title too.

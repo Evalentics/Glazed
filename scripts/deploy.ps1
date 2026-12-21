@@ -53,7 +53,7 @@ foreach ($o in ($raw | ConvertFrom-Json)) { $out[$o.OutputKey] = $o.OutputValue 
 
 # The browser needs the same limits as the Lambdas, so they are copied from src/shared/config.js.
 # Node writes the JSON itself, so the font stacks keep their quotes exactly.
-$shared = node -e "const c=require('./src/shared/config');console.log(JSON.stringify({descriptionMax:c.photoDetails.descriptionMax,photoTypes:Object.keys(c.photo.contentTypes),photoMaxBytes:c.photo.maxBytes,categoryPattern:c.categoryPattern.source,assetTypes:Object.keys(c.asset.contentTypes),assetMaxBytes:c.asset.maxBytes,fontStacks:c.fonts}))"
+$shared = node -e "const c=require('./src/shared/config');console.log(JSON.stringify({descriptionMax:c.photoDetails.descriptionMax,photoTypes:Object.keys(c.photo.contentTypes),photoMaxBytes:c.photo.maxBytes,categoryPattern:c.categoryPattern.source,assetTypes:Object.keys(c.asset.contentTypes),assetMaxBytes:c.asset.maxBytes,fontStacks:c.fonts,shrink:c.shrink,bulk:c.bulk,detailLimits:c.photoDetails}))"
 Assert-Ok 'Reading src/shared/config.js'
 
 $stackPart = [ordered]@{

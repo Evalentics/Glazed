@@ -239,3 +239,22 @@ textarea {
 .link-preview { min-height: 1.2em; font-weight: 600; word-break: break-all; }
 .link-preview.bad { color: #8a1c12; }
 .photo-filters #rename-start { margin: 0; }
+
+/* Categories tab: each parent with its subcategories, then categories without a parent (FR-46 to FR-48). */
+.tree-parent { border: 1px solid #eee3d3; border-radius: 8px; padding: 0.75rem 1rem; margin-top: 1rem; }
+.tree-parent h3 { margin: 0; font-size: 1.1rem; }
+.tree-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.tree-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.tree-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding: 0.5rem 0; border-top: 1px solid #f3ece1; }
+.tree-name { font-weight: 600; }
+.tree-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+.tree-actions .button { margin: 0; padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+#new-parent-name-row { margin-top: 0.5rem; }
+/* Import tab: folder example, review table and problem list (FR-50 to FR-52). */
+.import-example { background: #faf6ef; border: 1px solid #eee3d3; border-radius: 8px; padding: 0.75rem 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.35; }
+.import-table td:nth-child(2) { text-align: right; white-space: nowrap; }
+.import-problems { max-height: 22rem; overflow-y: auto; padding-left: 1.2rem; font-size: 0.92rem; }
+.import-problems li { margin: 0.25rem 0; word-break: break-word; }
+.import-problems li.error { color: #8a1c12; }
+.import-blocking { padding-left: 1.6rem; }
+#import-bar { width: 100%; height: 1.1rem; }

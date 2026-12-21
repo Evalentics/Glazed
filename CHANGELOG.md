@@ -2,6 +2,26 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-21
+
+Parent categories and subcategories (M11), photo shrinking and zip import (M12). Verified on the Raasa Bake stack: unit tests 94/94, live tests `subcategories.js` 34/34 and `bulk-import.js` 29/29. Existing data needs no change; `data/categories.json` from v1.0 is read as it is.
+
+### Added
+- Parent categories and subcategories, 2 levels (FR-46 to FR-48). The home page shows parents and ungrouped categories A to Z; a parent page shows its subcategories A to Z; subcategories link back to their parent; cake pages show "Parent › Child".
+- Admin **Categories** tab: create, rename and remove parents, move a category under a parent, and "Move into a subcategory". The upload form can put a new category under a new or existing parent.
+- New `categories` Lambda with `GET /categories`, `POST /categories/nest`, `POST /parents`, `PUT /parents` and `DELETE /parents`.
+- Live test `tests/e2e/subcategories.js`.
+- Photos are made smaller in the browser before every upload, to at most 2,500 pixels on the longest side (FR-49). Photos up to 50 MB can be chosen.
+- **Import zip** tab (FR-50 to FR-52): category folders and an optional CSV of details, read in the browser with no extra library; review before upload; duplicate check by original file name; Stop and Retry failed; results CSV with cake codes; CSV template. Sample `samples/bulk-import-sample.zip`.
+- The original file name of each upload is kept privately (`originalName` in the details file, `GET /photos?names=1`).
+- Live test `tests/e2e/bulk-import.js`.
+
+### Changed
+- `GET /categories/suggest` and `PUT /categories` moved from the `photos` Lambda to the `categories` Lambda, with `parent` and `kind` options.
+- A waiting change in `data/categories.json` can move several folders at once. The v1.0 format is still read.
+- The admin console reads category names from `GET /categories` instead of `catalogue.json`.
+- The Categories tab reloads its list each time it opens, after a photo is deleted, and after a refused change, so it never offers to move a category whose photos were just deleted. That case now says so instead of "Category not found".
+
 ## [1.0.0] - 2026-12-21
 
 First release. Live for the first customer, Raasa Bake, at https://raasabake.com.

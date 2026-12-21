@@ -93,8 +93,10 @@ Cognito's built-in email allows about 50 messages a day, which is enough for a f
 6. Every cake gets a code such as `RB-0012` once it is live. Use the search box above the photo list to find a photo by code or name, for example when an order arrives on WhatsApp.
 7. When a cake cannot be made for now, press **Mark sold out** on its card. Visitors still see it, labelled "Sold out", but without the Order button. **Mark available** brings the button back.
 8. Each card shows **Order taps**: how often visitors pressed Order on WhatsApp for that cake, in total and in the last 30 days. Sort by "Most order taps" to see which cakes are popular. Only admins see this. A tap is not a confirmed order.
-9. To rename a category, choose it in the category filter above the photo list and press **Rename category**. If only the wording changes, it updates within 30 seconds. If the link changes, the photos move to the new folder in about a minute; cake codes, cake pages and old links keep working. Choosing the name of another category merges the two, after a warning with both photo counts. There is no undo button; rename back, or restore files from S3 versions within 30 days.
-10. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
+9. A new category can go under a **parent category** (2 levels, for example "Birthday Cakes › Kids"). The **Categories** tab lists parents and their categories, and can create, rename and remove parents, move a category to another parent, and turn a category into a parent with **Move into a subcategory**. Visitors see a parent as one card on the home page and its categories on the parent's page.
+10. To rename a category, choose it in the category filter above the photo list and press **Rename category**. If only the wording changes, it updates within 30 seconds. If the link changes, the photos move to the new folder in about a minute; cake codes, cake pages and old links keep working. Choosing the name of another category merges the two, after a warning with both photo counts. There is no undo button; rename back, or restore files from S3 versions within 30 days.
+11. To add many photos with their details at once, use **Import zip**: folders become categories (and parents), and an optional CSV gives names, prices and descriptions. A review shows everything before anything is uploaded, and a results file lists each cake code afterwards. See `samples/bulk-import-sample.zip` and `docs/USER_GUIDE.md`. Every upload is made smaller in the browser first (2,500 pixels on the longest side), so photos up to 50 MB can be chosen.
+12. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
 
 Photos can also be uploaded in the S3 console to `originals/<category>/<id>.<ext>` (id: 6 to 40 lowercase letters or digits). Files that do not follow this pattern are ignored.
 
@@ -122,11 +124,12 @@ If the customer is leaving for good, empty and delete the bucket afterwards. Ver
 ```
 template.yaml           SAM template: bucket, CloudFront, Cognito, API, SQS, Lambdas
 customers/              one settings file per customer
-src/functions/          one folder per Lambda (presign, photos, build-catalogue, branding, users)
+src/functions/          one folder per Lambda (presign, photos, categories, build-catalogue, orders, branding, users)
 src/shared/             shared logic; config.js holds every limit and setting
 site/                   public site (index.html, app.js, styles.css); branding.js applies branding.json
-site/admin/             admin console; vendor/ holds the Cognito sign-in library
-scripts/                deploy.ps1, create-admin.ps1, check-stack.ps1, branding-seed.js
+site/admin/             admin console; bulk.js and admin-import.js are the zip import; vendor/ holds the Cognito sign-in library
+scripts/                deploy.ps1, create-admin.ps1, check-stack.ps1, branding-seed.js, make-sample-zip.js
+samples/                sample zip for Import zip, with its README
 docs/                   architecture, API and customer guides
 tests/                  unit tests (node --test)
 ```

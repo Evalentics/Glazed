@@ -58,6 +58,7 @@ CloudFront uses two origins on the same bucket. The `site` origin has the path `
 |---|---|---|
 | `presign` | Create a presigned POST for a photo | Role can only `PutObject` under `originals/` |
 | `photos` | List and delete photos, save their details | Role can list the bucket, delete under `originals/`, `display/`, `thumbs/`, and write or delete under `meta/` |
+| `categories` | Category names, renames, merges, parents and subcategories (FR-43 to FR-48) | All admins. Can list `originals/`, read and write `data/categories.json`, and send to the catalogue queue; it never moves files itself |
 | `build-catalogue` | Make thumbnails, rewrite `catalogue.json` | 1024 MB, 120 s, reserved concurrency 1 so rebuilds never overlap |
 | `branding` | Read and save `branding.json`, presign logo and image uploads | Super admins only. Can only touch `site/branding.json` and `branding/` |
 | `users` | List, create, enable, disable and delete admins | Super admins only. Cognito actions on this pool only; super admin accounts are refused |
@@ -128,13 +129,34 @@ Fonts are chosen from a fixed list of web-safe stacks in `config.js`, so no font
 
 A category has a display name (shown everywhere, may contain `/` and `|`) and a folder (used in S3 keys and links), made from the name by `src/shared/categories.js`. The rules live only on the server; the admin console asks `GET /categories/suggest` for the resulting link while the admin types.
 
-`data/categories.json` (private) holds display names, old-folder redirects and at most one waiting rename. It is changed only by the `photos` Lambda (names, queuing a rename) and the catalogue builder (doing it).
+`data/categories.json` (private) holds display names, parents (`parents: { link: { name } }`), which parent each subcategory belongs to (`parentOf: { folder: link }`), old-folder redirects and at most one waiting change. It is changed only by the `categories` Lambda (names, parents, queuing a change) and the catalogue builder (doing it).
+
+A waiting change is `pending: { moves: [{ from, to, photos }], after: { names, parents, parentOf }, links, by, at }`. One change can move several folders, for example when a parent is renamed and all its subcategories move with it. `after` is the state to save once every move is done, and `links` lists extra redirects without files, such as the renamed parent's own link. The older form `{ from, to, name }` from v1.0 is still read.
 
 A rename that changes the folder runs in four steps:
 
-1. `PUT /categories` writes the rename as `pending` and sends a message to the catalogue queue. From now on, uploads and photo changes in both categories are refused.
-2. The catalogue builder, which never runs twice at once, sees `pending` before it lists the bucket. It copies every file under `originals/`, `thumbs/`, `display/`, `share/` and `meta/` to the new folder, then deletes the old ones. If it fails half-way, the next run copies again; nothing is deleted before every copy worked.
-3. It moves the photos' entries in `data/codes.json` to the new folder, so codes and cake pages stay the same, and keeps each photo's first upload time there, because a copied object gets a new date. It saves the new name and the redirect, clears `pending`, and saves both files before doing anything else.
+1. `PUT /categories` (or a parent route) writes the change as `pending` and sends a message to the catalogue queue. From now on, uploads and photo changes in both categories are refused.
+2. The catalogue builder, which never runs twice at once, sees `pending` before it lists the bucket. For each move it copies every file under `originals/`, `thumbs/`, `display/`, `share/` and `meta/` to the new folder, then deletes the old ones. If it fails half-way, the next run copies again; nothing is deleted before every copy worked.
+3. It moves the photos' entries in `data/codes.json` to the new folder, so codes and cake pages stay the same, and keeps each photo's first upload time there, because a copied object gets a new date. It saves the `after` state and the redirects, clears `pending`, and saves both files before doing anything else.
 4. The normal rebuild follows: `catalogue.json` gets the new `name`, its `title` and the `redirects`, and cake pages are rewritten with the new back link.
 
 Redirects are kept forever and shortened (a→b then b→c gives a→c). A folder that holds photos again wins over a redirect. The public site follows a redirect when an old `#folder` link is opened and replaces the address without adding a history entry. Moved files stay recoverable through S3 versioning for 30 days.
+
+## Parent categories and subcategories
+
+There are 2 levels at most (FR-46). A parent holds subcategories only; it has no folder of its own in S3, only an entry in `data/categories.json`. A subcategory is a normal category whose folder is made from both names (`birthday-cakes-kids`), so photos, codes and cake pages work exactly as before. This choice keeps S3 keys flat (`originals/<folder>/<id>.<ext>`), so nothing that lists or validates keys had to change.
+
+- Moving a subcategory to another parent, renaming a parent, and "Move into a subcategory" (`POST /categories/nest`) change folders, so they go through the waiting-change steps above. Removing a parent usually changes no folder.
+- The builder adds `parent` to each category in `catalogue.json` and a `parents` list built by `buildParents` in `src/shared/categories.js`: only parents whose subcategories hold photos, sorted by title, each with its subcategories sorted by title.
+- The public site shows parents and categories without a parent on the home page, a parent's subcategories at `/#<parent link>`, and links each subcategory back to its parent. A parent's link is never treated as an old link to redirect.
+- Cake pages show the path "Parent › Child" (`pathOf`).
+
+## Photo shrinking and zip import
+
+Both run in the admin console's browser; the server only sees normal uploads (FR-49 to FR-52).
+
+- **Shrinking** (`shrinkImage` in `site/admin/admin.js`): the photo is decoded with `createImageBitmap` (camera orientation applied), drawn on a canvas at most 2,500 pixels on the longest side, and saved as JPEG or WebP at quality 0.9, lowered if needed to fit 10 MB. Photos that are already small enough are sent unchanged. Every upload then saves its details file with `originalName`.
+- **Reading the zip** (`site/admin/bulk.js`): only the central directory at the end of the file is read first. Each photo is then read with `Blob.slice` and unpacked with the browser's `DecompressionStream('deflate-raw')`, and its CRC-32 is checked. A 2 GB zip therefore needs only a few MB of memory, and no third-party library or CSP change is needed. Zip64, UTF-8 names (flagged or not) and code page 437 names are read.
+- **Plan** (`planImport`): folders become parents and categories by name; existing ones are matched, never renamed. New folders get their links from `GET /categories/suggest` (with `parentName` for parents that do not exist yet), so the browser never makes folder names itself. Duplicates come from `GET /photos?names=1` for each existing category.
+- **Import** (`site/admin/admin-import.js`): new parents are created first (`POST /parents`). Then 3 photos at a time are unpacked, shrunk, uploaded with a presigned POST and given their details. A new category is named and put under its parent (`PUT /categories`) as soon as it holds its first photo. Afterwards the console polls `catalogue.json` for the cake codes and offers the results CSV.
+- **Why in the browser:** a server-side import would need the whole zip in S3, a Lambda with enough memory and time for 2 GB, and a job status API. In the browser, each photo goes through the same tested path as a normal upload, and the shop's own computer does the shrinking.

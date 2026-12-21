@@ -19,7 +19,7 @@ const { CloudFrontClient, CreateInvalidationCommand } = require('@aws-sdk/client
 const config = require('../../shared/config');
 const keys = require('../../shared/keys');
 const { planSync, buildCatalogue, sameContent } = require('../../shared/catalogue');
-const { normalize: normalizeDetails } = require('../../shared/details');
+const { normalize: normalizeDetails, publicDetails } = require('../../shared/details');
 const codes = require('../../shared/codes');
 const cakePage = require('../../shared/cakepage');
 const cats = require('../../shared/categories');
@@ -109,7 +109,8 @@ async function readJson(key) {
 }
 
 // Reads one photo's details file and checks it again, so a bad file can never break the catalogue.
-// Input: S3 key. Returns the details object, or undefined when it cannot be read or is not valid.
+// Input: S3 key. Returns the public details (private fields such as originalName removed, FR-51),
+// or undefined when the file cannot be read or is not valid.
 async function readDetails(key) {
   try {
     const { details, errors } = normalizeDetails(await readJson(key));
@@ -117,7 +118,7 @@ async function readDetails(key) {
       console.warn(`Ignoring invalid details in ${key}: ${errors.join('. ')}`);
       return undefined;
     }
-    return details;
+    return publicDetails(details);
   } catch (err) {
     console.error(`Failed to read details ${key}: ${err.message}`);
     return undefined;
@@ -139,19 +140,30 @@ async function readCategories() {
   const state = await readJson(config.categoriesFile);
   if (state === null) return cats.emptyState();
   if (!cats.isValidState(state)) throw new Error(`${config.categoriesFile} is not valid; fix or restore it from a previous version`);
-  return state;
+  return cats.normalizeState(state);
 }
 
 // Every prefix that holds per-photo files, which a rename must move together.
 const PHOTO_PREFIXES = () => [config.prefixes.originals, config.prefixes.thumbs, config.prefixes.display, config.prefixes.share, config.prefixes.meta];
 
-// Moves every file of a category to its new folder and records the result (FR-44, FR-45).
-// Copies first and deletes only after every copy worked, so a failed run can simply run again:
-// files already copied are copied again, nothing is lost. The code list moves with the photos,
-// so codes and cake pages stay the same. Inputs: category state and code state (both changed).
-// Returns how many files were moved.
+// Carries out the waiting rename: every folder move in its list, then the category state saved
+// with it (FR-44 to FR-48). Renaming a parent moves all its subcategories in one go.
+// Inputs: category state and code state (both changed in place). Returns how many files moved.
 async function applyRename(catState, codeState) {
-  const { from, to, name } = catState.pending;
+  let files = 0;
+  for (const m of catState.pending.moves) files += await moveFolder(m.from, m.to, codeState);
+  Object.assign(catState, cats.applyPending(catState));
+  // Saved now, so a later failure in this run cannot apply the rename twice.
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: config.codes.file, Body: JSON.stringify(codeState), ContentType: 'application/json' }));
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: config.categoriesFile, Body: JSON.stringify(catState), ContentType: 'application/json' }));
+  return files;
+}
+
+// Moves every file of one category folder to another (FR-44, FR-45). Copies first and deletes only
+// after every copy worked, so a failed run can simply run again: files already copied are copied
+// again, nothing is lost. The code list moves with the photos, so codes and cake pages stay the same.
+// Inputs: old and new folder, code state (changed in place). Returns how many files were moved.
+async function moveFolder(from, to, codeState) {
   const keysByPrefix = {};
   await Promise.all(PHOTO_PREFIXES().map(async (prefix) => {
     keysByPrefix[prefix] = (await listAll(`${prefix}${from}/`)).map((o) => o.key);
@@ -171,16 +183,8 @@ async function applyRename(catState, codeState) {
     MetadataDirective: 'COPY',
   })));
   await deleteKeys(moves.map((m) => m.from));
-
   Object.assign(codeState, cats.remapCodes(codeState, from, to));
-  catState.names[to] = name;
-  delete catState.names[from];
-  catState.redirects = cats.addRedirect(catState.redirects, from, to);
-  catState.pending = null;
-  // Saved now, so a later failure in this run cannot apply the rename twice.
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: config.codes.file, Body: JSON.stringify(codeState), ContentType: 'application/json' }));
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: config.categoriesFile, Body: JSON.stringify(catState), ContentType: 'application/json' }));
-  console.log(`Renamed category ${from} -> ${to}: ${moves.length} files moved`);
+  console.log(`Moved category ${from} -> ${to}: ${moves.length} files`);
   return moves.length;
 }
 
@@ -201,7 +205,7 @@ async function syncPages(ready, state, removed, catState) {
   const name = await businessName();
   let changed = 0;
   await inGroups(ready, PARALLEL_SMALL, async (photo) => {
-    const title = cats.titleOf(photo.category, catState);
+    const title = cats.pathOf(photo.category, catState);
     const html = cakePage.render({ ...photo, ...(photo.details || {}) }, siteUrl, name, title);
     const hash = crypto.createHash('sha256').update(html).digest('hex').slice(0, 16);
     const entry = state.photos[`${photo.category}/${photo.id}`];
@@ -301,7 +305,10 @@ exports.handler = async () => {
   // Display names and old-folder redirects go to the public site through the catalogue (FR-43, FR-45).
   // A folder that holds photos again is never redirected away.
   const folders = new Set(ready.map((p) => p.category));
-  const catalogue = buildCatalogue(ready, new Date().toISOString(), catState.names, cats.liveRedirects(catState.redirects, folders));
+  // Parent links count as live too, so an old link that is now a parent opens the parent (FR-48).
+  const live = new Set([...folders, ...Object.keys(catState.parents)]);
+  const catalogue = buildCatalogue(ready, new Date().toISOString(), catState.names, cats.liveRedirects(catState.redirects, live), catState.parentOf);
+  catalogue.parents = cats.buildParents(catalogue.categories, catState);
   let written = false;
   if (!sameContent(await readJson(config.files.catalogue), catalogue)) {
     await s3.send(

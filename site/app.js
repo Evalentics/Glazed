@@ -3,7 +3,7 @@
 'use strict';
 
 (function () {
-  const state = { categories: [], redirects: {}, current: null, index: 0, opener: null, siteName: document.title };
+  const state = { categories: [], parents: [], redirects: {}, current: null, index: 0, opener: null, siteName: document.title };
   const $ = (id) => document.getElementById(id);
 
   // Turns a category name like "wedding-cakes" into "Wedding cakes" for display.
@@ -51,6 +51,8 @@
     const data = await res.json();
     // Old category links keep working after a rename (FR-45).
     state.redirects = data.redirects || {};
+    // Parent categories group subcategories (FR-46).
+    state.parents = data.parents || [];
     return (data.categories || []).filter((c) => c.photos && c.photos.length > 0);
   }
 
@@ -74,32 +76,62 @@
     return img;
   }
 
-  // Draws the home page: one card per category with its first photo and photo count (FR-1).
+  // Makes one card: cover photo, title and photo count, linking to a category or parent.
+  // Inputs: list element, link, title, cover thumbnail path and count.
+  function addCard(list, link, titleText, thumb, n) {
+    const a = document.createElement('a');
+    a.className = 'card';
+    a.href = '#' + link;
+    const title = document.createElement('h2');
+    title.textContent = titleText;
+    const count = document.createElement('p');
+    count.className = 'muted';
+    count.textContent = n === 1 ? '1 photo' : `${n} photos`;
+    a.append(lazyImage(imageUrl(thumb), `${titleText} cakes`), title, count);
+    const item = document.createElement('li');
+    item.append(a);
+    list.append(item);
+  }
+
+  // Draws the home page: one card per parent category and per category without a parent, with
+  // its first photo and photo count, in alphabetical order (FR-1, FR-47).
   function renderHome() {
     const list = $('category-list');
     list.replaceChildren();
-    for (const cat of state.categories) {
-      const link = document.createElement('a');
-      link.className = 'card';
-      link.href = '#' + cat.name;
-
-      const title = document.createElement('h2');
-      title.textContent = titleOf(cat);
-      const count = document.createElement('p');
-      count.className = 'muted';
-      count.textContent = cat.count === 1 ? '1 photo' : `${cat.count} photos`;
-
-      link.append(lazyImage(imageUrl(cat.photos[0].thumb), altText(cat, 0)), title, count);
-      const item = document.createElement('li');
-      item.append(link);
-      list.append(item);
-    }
+    const cards = [
+      ...state.parents.map((p) => ({ link: p.name, title: p.title, thumb: p.cover, count: p.count })),
+      ...state.categories.filter((c) => !parentOf(c)).map((c) => ({ link: c.name, title: titleOf(c), thumb: c.photos[0].thumb, count: c.count })),
+    ].sort((a, b) => a.title.localeCompare(b.title));
+    for (const c of cards) addCard(list, c.link, c.title, c.thumb, c.count);
     document.title = state.siteName;
-    setStatus(state.categories.length === 0 ? 'Photos are coming soon.' : '');
+    setStatus(cards.length === 0 ? 'Photos are coming soon.' : '');
+  }
+
+  // The parent of a category, if it has one that is shown on the site. Returns the parent or null.
+  function parentOf(cat) {
+    return (cat.parent && state.parents.find((p) => p.name === cat.parent)) || null;
+  }
+
+  // Draws a parent category: one card per subcategory, alphabetical (FR-47).
+  function renderParent(p) {
+    $('parent-title').textContent = p.title;
+    const list = $('subcategory-list');
+    list.replaceChildren();
+    for (const folder of p.children) {
+      const c = state.categories.find((x) => x.name === folder);
+      if (c) addCard(list, c.name, titleOf(c), c.photos[0].thumb, c.count);
+    }
+    document.title = `${p.title} | ${state.siteName}`;
+    setStatus('');
   }
 
   // Draws one category as a grid of thumbnails. Each thumbnail is a button that opens the lightbox (FR-2).
   function renderCategory(cat) {
+    // A subcategory links back to its parent, a top-level category to the home page (FR-47).
+    const parent = parentOf(cat);
+    const back = $('category-back');
+    back.href = parent ? `#${parent.name}` : '#';
+    back.textContent = parent ? `\u2190 ${parent.title}` : '\u2190 All categories';
     $('category-title').textContent = titleOf(cat);
     $('category-count').textContent = cat.count === 1 ? '1 photo' : `${cat.count} photos`;
     const grid = $('photo-grid');
@@ -125,7 +157,7 @@
       }
       grid.append(item);
     });
-    document.title = `${titleOf(cat)} | ${state.siteName}`;
+    document.title = parent ? `${titleOf(cat)} | ${parent.title} | ${state.siteName}` : `${titleOf(cat)} | ${state.siteName}`;
     setStatus('');
   }
 
@@ -134,25 +166,28 @@
   function route(moveFocus) {
     if ($('lightbox').open) $('lightbox').close();
     let name = decodeURIComponent(location.hash.slice(1));
+    const known = (n) => state.categories.some((c) => c.name === n) || state.parents.some((p) => p.name === n);
     // A renamed category's old link: show the new one and fix the address without a new history
     // entry, so the Back button still works (FR-45).
-    if (name && !state.categories.some((c) => c.name === name) && state.redirects[name]) {
+    if (name && !known(name) && state.redirects[name]) {
       name = state.redirects[name];
       history.replaceState(null, '', `#${name}`);
     }
-    const cat = state.categories.find((c) => c.name === name);
-    const showCategory = Boolean(name && cat);
+    const cat = name ? state.categories.find((c) => c.name === name) : null;
+    const parent = name && !cat ? state.parents.find((p) => p.name === name) : null;
 
-    $('home-view').hidden = showCategory;
-    $('category-view').hidden = !showCategory;
-    state.current = showCategory ? cat : null;
+    $('home-view').hidden = Boolean(cat || parent);
+    $('parent-view').hidden = !parent;
+    $('category-view').hidden = !cat;
+    state.current = cat || null;
 
-    if (showCategory) renderCategory(cat);
+    if (cat) renderCategory(cat);
+    else if (parent) renderParent(parent);
     else renderHome();
-    if (name && !cat) setStatus('That category has no photos. Here are all our cakes.');
+    if (name && !cat && !parent) setStatus('That category has no photos. Here are all our cakes.');
 
     window.scrollTo(0, 0);
-    if (moveFocus) $(showCategory ? 'category-title' : 'home-title').focus();
+    if (moveFocus) $(cat ? 'category-title' : parent ? 'parent-title' : 'home-title').focus();
   }
 
   // Puts photo number i of the current category into the lightbox and preloads the next one.

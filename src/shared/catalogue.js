@@ -36,7 +36,9 @@ function planSync(originals, thumbKeys, displayKeys, metaKeys = [], shareKeys = 
 // appear (FR-6, FR-18).
 // names maps folders to display names and redirects maps old folders to new ones (FR-43, FR-45);
 // both are optional.
-function buildCatalogue(photos, generatedAt, names = {}, redirects = {}) {
+// parentOf maps a subcategory's folder to its parent's link (FR-46); the builder adds the parent
+// list itself afterwards.
+function buildCatalogue(photos, generatedAt, names = {}, redirects = {}, parentOf = {}) {
   const byCategory = new Map();
   for (const p of photos) {
     if (!byCategory.has(p.category)) byCategory.set(p.category, []);
@@ -50,6 +52,7 @@ function buildCatalogue(photos, generatedAt, names = {}, redirects = {}) {
     return {
       name,
       ...(names[name] ? { title: names[name] } : {}),
+      ...(parentOf[name] ? { parent: parentOf[name] } : {}),
       count: list.length,
       photos: list.map((p) => {
         const entry = {
@@ -78,7 +81,8 @@ function buildCatalogue(photos, generatedAt, names = {}, redirects = {}) {
 function sameContent(a, b) {
   if (!a || !b) return false;
   return JSON.stringify(a.categories) === JSON.stringify(b.categories)
-    && JSON.stringify(a.redirects || {}) === JSON.stringify(b.redirects || {});
+    && JSON.stringify(a.redirects || {}) === JSON.stringify(b.redirects || {})
+    && JSON.stringify(a.parents || []) === JSON.stringify(b.parents || []);
 }
 
 module.exports = { planSync, buildCatalogue, sameContent };

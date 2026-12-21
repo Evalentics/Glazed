@@ -37,7 +37,7 @@ Initial users:
 ## 4. Assumptions
 
 - One AWS account (`897768184156`) and one region (`us-east-1`). Access is through the SSO CLI profile `AdministratorAccess-897768184156`. All AWS commands and scripts must pass `--profile` explicitly. No static access keys are used.
-- Fewer than 5 admins, fewer than 20 categories, fewer than 2,000 photos.
+- Fewer than 5 admins, fewer than 50 categories, fewer than 5,000 photos.
 - Traffic is low (under 10,000 page views a month).
 - Deployment tooling: AWS CLI configured on the developer machine with permissions to create the stack.
 - Runtime: Node.js 22 (Node.js 20 is deprecated on Lambda). Infrastructure: AWS SAM (CloudFormation). Front end: plain HTML, CSS and JavaScript, no framework and no build bundler.
@@ -62,7 +62,7 @@ Initial users:
 ### 5.3 Admin photo management
 - FR-12: An admin can select an existing category or create a new one by typing its display name (FR-43). The category's folder, used in storage and links, is 2 to 30 lowercase letters, digits and hyphens, made from the display name automatically.
 - FR-13: An admin can upload one or many photos at once (drag and drop or file picker), with per-file progress and error display.
-- FR-14: Accepted types: JPEG, PNG, WebP. Maximum 10 MB per file. Other files are rejected in the browser and again on the server.
+- FR-14: Accepted types: JPEG, PNG, WebP. Maximum 10 MB per file as stored. Other files are rejected in the browser and again on the server. Since FR-49, the console accepts photos up to 50 MB and shrinks them below the limit before sending.
 - FR-15: Uploads go directly from the browser to S3 using presigned URLs. Files do not pass through Lambda.
 - FR-16: The admin console lists photos per category with thumbnails.
 - FR-17: An admin can delete a photo after a confirmation prompt. Deleting removes the original and its thumbnail.
@@ -112,6 +112,17 @@ Initial users:
 - FR-44: An admin can rename a category. When only the wording changes and the folder stays the same, nothing moves. When the folder changes, every file of its photos (original, thumbnail, display and share images, details) moves to the new folder, while cake codes, cake pages, details and first upload times stay the same. The move is done by the catalogue builder, one rename at a time; during it, uploads, detail changes, sold-out changes and deletes in that category are refused with a message. Old files stay recoverable for 30 days through S3 versioning; there is no undo button.
 - FR-45: Renaming a category to the name of an existing one merges them, after a warning showing both photo counts. Photos with the same id in both categories block the merge. Old category links redirect to the new category forever, including after several renames; a folder that is in use again is never redirected.
 
+### 5.9 Parent categories and subcategories (all admins)
+- FR-46: Categories have at most 2 levels: a parent category holds subcategories only, never photos, and a subcategory cannot hold subcategories. A parent has a display name and a link made by the FR-43 rules. A subcategory's folder is made from the parent and child names together, for example `birthday-cakes-kids` for "Birthday Cakes › Kids". A parent and a category never share a name or link. Parents are stored in `data/categories.json`; there is no database.
+- FR-47: The home page shows parents and categories without a parent as one alphabetical list of cards. A parent's page (`/#<link>`) shows one card per subcategory, alphabetical. A subcategory's page links back to its parent, and cake pages show the path "Parent › Child". A parent is shown only when one of its subcategories holds photos. In the admin Categories tab, any admin can create a parent, rename it (its subcategories move with it), remove it (its subcategories become top-level categories named "Parent / Child"; no photos are deleted), and move a category under a parent, to another parent or to the top level. A new category can be given a parent when uploading.
+- FR-48: "Move into a subcategory" turns a top-level category that holds photos into a parent with the same name and link, and moves its photos into a new subcategory (suggested name "Classic"). Every move keeps cake codes, cake pages and details, follows FR-44 (one change at a time, other changes refused while files move) and leaves redirects from the old links, including a renamed parent's link.
+
+### 5.10 Photo shrinking and zip import (all admins)
+- FR-49: Before any upload, the console shrinks each photo so its longest side is at most 2,500 pixels, turning it the right way up from its camera data. JPEG stays JPEG; PNG and WebP become WebP (JPEG on browsers that cannot write WebP). Photos already small enough and within 10 MB are sent unchanged. The console accepts photos up to 50 MB. HEIC is not supported. The settings are in `src/shared/config.js` (`shrink`).
+- FR-50: An admin can import a zip of photos from the Import zip tab. Folders are display names: a top folder with photos is a category; a top folder with subfolders is a parent and its subfolders are its categories (FR-46). A folder holds either photos or subfolders; deeper levels, loose photos and HEIC files are reported and skipped. One outer folder, as made by zipping a folder, is allowed. `__MACOSX`, `._*`, `.DS_Store`, `Thumbs.db` and `desktop.ini` are skipped silently. Existing parents and categories are matched by name and never renamed. An optional CSV at the top of the zip gives each photo's details with the columns `file, name, price, price_note, description, sold_out`; `file` is the path inside the zip, or the file name when it is used only once. The CSV must be UTF-8; a CSV in another encoding stops the import with advice. A "Download CSV template" button gives a ready file. Limits: 2 GB and 1,000 photos per zip; phones get a warning above 500 MB. The zip is read in the browser and never uploaded as a whole.
+- FR-51: Each upload keeps the photo's original file name privately in its details file; it is never shown on the website. Before an import, photos with the same file name as one already in the same category are counted as already uploaded, and are skipped unless the admin unticks the option.
+- FR-52: Before importing, a review shows each category with its photo count and whether it is new, the new parents, every problem, and how many photos get details from the CSV. Nothing is uploaded until the admin confirms. During the import the console shows progress and can stop; afterwards it offers "Retry failed" and a results CSV listing every file in the zip with its category, cake code, status and any message. Cells that a spreadsheet would run as formulas are escaped.
+
 ## 6. Non-Functional Requirements
 
 - NFR-1 Performance: The home page loads in under 2 seconds on a 4G connection. Thumbnails are at most 60 KB each on average.
@@ -145,7 +156,7 @@ Visitor ──► CloudFront ──► S3 (private bucket)
                               ├─ originals/<category>/<id>.<ext>
                               ├─ display/<category>/<id>.webp
                               ├─ thumbs/<category>/<id>.webp
-                              └─ meta/<category>/<id>.json   name, description, price (not public)
+                              └─ meta/<category>/<id>.json   name, description, price, original file name (not public)
 
 Admin ──► Cognito (login) ──► JWT
 Admin ──► API Gateway (HTTP API, JWT authorizer)
@@ -202,13 +213,18 @@ All admin routes need `Authorization: Bearer <id token>`.
 | Method and path | Request | Response |
 |---|---|---|
 | `POST /upload-url` | `{ category, contentType, fileSize }` | `{ url, fields, key }` (presigned POST) |
-| `GET /photos?category=x` | none | `{ photos: [{ id, category, thumbUrl, uploadedAt }] }` |
+| `GET /photos?category=x&names=1` | none | `{ photos: [{ id, category, thumbUrl, uploadedAt, originalName? }] }`; `names=1` (one category only) adds the stored file names |
 | `DELETE /photos` | `{ category, id }` | `204` |
-| `PUT /photos/meta` | `{ category, id, name, description, price, priceNote, soldOut }` | `{ details }` with the saved, cleaned fields |
+| `PUT /photos/meta` | `{ category, id, name, description, price, priceNote, soldOut, originalName? }` | `{ details }` with the saved, cleaned fields; a stored `originalName` is kept when none is sent |
 | `PATCH /photos/meta` | `{ category, id, soldOut }` | `{ details }`; other details are kept |
 | `GET /order-stats` | none | `{ counts: { "<code>": { total, recent } }, recentDays }` |
-| `GET /categories/suggest?name=&current=` | none | `{ name, folder, exists, photos, title }` |
-| `PUT /categories` | `{ folder, name, merge? }` | `200` name saved, `202` move queued, `409` merge needs confirming or another rename is running |
+| `GET /categories` | none | `{ categories: [{ folder, name, parent, photos }], parents: [{ link, name, children }], renaming }` |
+| `GET /categories/suggest?name=&current=&parent=&parentName=&kind=` | none | `{ name, folder, exists, photos, title, usedBy }`; `kind=parent` checks a parent name; `parentName` is a parent that does not exist yet |
+| `PUT /categories` | `{ folder, name, parent?, merge? }` | `200` saved, `202` move queued, `409` merge needs confirming, a parent's name, or another change is running |
+| `POST /categories/nest` | `{ folder, child }` | `202` move queued; the category becomes a parent with one subcategory |
+| `POST /parents` | `{ name }` | `200 { link, name }` |
+| `PUT /parents` | `{ link, name }` | `200` or `202` when subcategories move |
+| `DELETE /parents` | `{ link }` | `200` or `202`; subcategories become top-level, no photos are deleted |
 
 Public, no sign-in:
 
@@ -257,6 +273,7 @@ glazed/
 │  ├─ functions/
 │  │  ├─ presign/
 │  │  ├─ photos/                  # list and delete
+│  │  ├─ categories/              # names, renames, parents (FR-43 to FR-48)
 │  │  └─ build-catalogue/
 │  └─ shared/                     # validation, S3 key helpers
 ├─ site/
@@ -284,6 +301,8 @@ glazed/
 | M8 Codes and WhatsApp orders | Cake codes, cake pages with link previews, Order on WhatsApp, Share, code search | FR-37 to FR-40 verified on the live stack |
 | M9 Sold out and order taps | Sold-out toggle, order tap counter (`orders` Lambda), admin counts and sort | FR-41 and FR-42 verified on the live stack |
 | M10 Category names and renames | Display names, folder rules, rename and merge with file moves, redirects | FR-43 to FR-45 verified on the live stack |
+| M11 Parent categories and subcategories | `categories` Lambda, parents in `data/categories.json`, parent pages, Categories tab | FR-46 to FR-48 verified on the live stack |
+| M12 Photo shrinking and zip import | Shrinking in the browser, Import zip tab, CSV details, duplicate check, results file, sample zip | FR-49 to FR-52 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.

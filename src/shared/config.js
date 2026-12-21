@@ -68,11 +68,28 @@ module.exports = {
   },
 
   // Optional details per photo: name, description and price in whole rupees (FR-34).
+  // originalNameMax: the uploaded file's own name, kept privately to spot duplicates (FR-51).
   photoDetails: {
     nameMax: 60,
     descriptionMax: 1000,
     priceNoteMax: 20,
     priceMax: 1000000,
+    originalNameMax: 200,
+  },
+  // The browser shrinks every photo before upload so its longest side is at most maxSide pixels
+  // (FR-49). Photos up to inputMaxBytes may be chosen; after shrinking they must fit photo.maxBytes.
+  // quality is the JPEG and WebP quality from 0 to 1.
+  shrink: {
+    maxSide: 2500,
+    inputMaxBytes: 50 * 1024 * 1024,
+    quality: 0.9,
+  },
+  // Zip import (FR-50 to FR-52). The zip is read in the browser, never uploaded as a whole.
+  // phoneWarnBytes: phones get a warning above this size, as they may run out of memory or battery.
+  bulk: {
+    zipMaxBytes: 2 * 1024 * 1024 * 1024,
+    zipMaxPhotos: 1000,
+    phoneWarnBytes: 500 * 1024 * 1024,
   },
 
   // Generated image widths in pixels. Thumbs and display images are WebP (FR-21). The share image
