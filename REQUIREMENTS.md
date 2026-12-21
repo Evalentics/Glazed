@@ -123,6 +123,10 @@ Initial users:
 - FR-51: Each upload keeps the photo's original file name privately in its details file; it is never shown on the website. Before an import, photos with the same file name as one already in the same category are counted as already uploaded, and are skipped unless the admin unticks the option.
 - FR-52: Before importing, a review shows each category with its photo count and whether it is new, the new parents, every problem, and how many photos get details from the CSV. Nothing is uploaded until the admin confirms. During the import the console shows progress and can stop; afterwards it offers "Retry failed" and a results CSV listing every file in the zip with its category, cake code, status and any message. Cells that a spreadsheet would run as formulas are escaped.
 
+### 5.11 Category priority (all admins)
+- FR-53: Every card on the home page (parents and categories without a parent) has a priority from 1 to 5; 5 (normal) is the default. Cards with priority 1 to 4 are shown first, 1 at the top; the rest follow A to Z; equal priorities are sorted A to Z. A priority can apply only during a period: fixed dates (for example 15 Dec 2026 to 5 Jan 2027), or day and month that repeat every year (15 Dec to 5 Jan, which crosses New Year; 29 Feb counts as 28 Feb in other years). Outside its period a card counts as 5. Periods follow the shop's time zone (`timeZone` in the customer file, default Asia/Kolkata) and switch at its midnight without any server job, because the visitor's browser sorts the cards.
+- FR-54: Subcategories on a parent's page follow the same rule. Any admin can set, change or reset a priority in the Categories tab, which also shows the home page order as visitors see it today. A priority stays with its category through renames and moves; when two categories merge, the higher priority is kept; removing a parent removes its own priority, and its subcategories keep theirs.
+
 ## 6. Non-Functional Requirements
 
 - NFR-1 Performance: The home page loads in under 2 seconds on a 4G connection. Thumbnails are at most 60 KB each on average.
@@ -218,10 +222,11 @@ All admin routes need `Authorization: Bearer <id token>`.
 | `PUT /photos/meta` | `{ category, id, name, description, price, priceNote, soldOut, originalName? }` | `{ details }` with the saved, cleaned fields; a stored `originalName` is kept when none is sent |
 | `PATCH /photos/meta` | `{ category, id, soldOut }` | `{ details }`; other details are kept |
 | `GET /order-stats` | none | `{ counts: { "<code>": { total, recent } }, recentDays }` |
-| `GET /categories` | none | `{ categories: [{ folder, name, parent, photos }], parents: [{ link, name, children }], renaming }` |
+| `GET /categories` | none | `{ categories: [{ folder, name, parent, photos, priority }], parents: [{ link, name, children, priority }], renaming }` |
 | `GET /categories/suggest?name=&current=&parent=&parentName=&kind=` | none | `{ name, folder, exists, photos, title, usedBy }`; `kind=parent` checks a parent name; `parentName` is a parent that does not exist yet |
 | `PUT /categories` | `{ folder, name, parent?, merge? }` | `200` saved, `202` move queued, `409` merge needs confirming, a parent's name, or another change is running |
 | `POST /categories/nest` | `{ folder, child }` | `202` move queued; the category becomes a parent with one subcategory |
+| `PUT /categories/priority` | `{ target, level, from?, until?, yearly? }` | `200`; level 5 removes the priority (FR-53) |
 | `POST /parents` | `{ name }` | `200 { link, name }` |
 | `PUT /parents` | `{ link, name }` | `200` or `202` when subcategories move |
 | `DELETE /parents` | `{ link }` | `200` or `202`; subcategories become top-level, no photos are deleted |
@@ -303,6 +308,7 @@ glazed/
 | M10 Category names and renames | Display names, folder rules, rename and merge with file moves, redirects | FR-43 to FR-45 verified on the live stack |
 | M11 Parent categories and subcategories | `categories` Lambda, parents in `data/categories.json`, parent pages, Categories tab | FR-46 to FR-48 verified on the live stack |
 | M12 Photo shrinking and zip import | Shrinking in the browser, Import zip tab, CSV details, duplicate check, results file, sample zip | FR-49 to FR-52 verified on the live stack |
+| M13 Category priority | Priority 1 to 5 with fixed or yearly periods, Priority dialog, home page order list, public sorting | FR-53 and FR-54 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.

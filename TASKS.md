@@ -109,3 +109,11 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Import zip tab: review, progress, Stop, Retry failed, results download (`site/admin/admin-import.js`)
 - [x] Sample zip `samples/bulk-import-sample.zip` made by `scripts/make-sample-zip.js`
 - [x] Live end-to-end check `tests/e2e/bulk-import.js` (29/29) and docs
+
+## M13 Category priority
+- [x] `priority` in `data/categories.json`, checks (`cleanPriority`), kept through renames, moves, merges and parent removal
+- [x] `PUT /categories/priority` in the `categories` Lambda; `GET /categories` returns priorities
+- [x] Catalogue builder publishes `priority` on categories and parents
+- [x] `site/priority.js`: periods (fixed and yearly, across New Year, 29 Feb), sorting, shop time zone; public home page and parent page sort by it
+- [x] Admin console: Priority dialog, badges, "Home page order today" list; `timeZone` in `config.js`
+- [x] Unit tests (104 in total), live end-to-end check `tests/e2e/category-priority.js` (23/23) and docs

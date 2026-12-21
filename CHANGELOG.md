@@ -2,6 +2,17 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-22
+
+Category priority (M13). Verified on the Raasa Bake stack: unit tests 104/104, live test `category-priority.js` 23/23. Existing data needs no change.
+
+### Added
+- Priority 1 to 5 for categories and parents (FR-53, FR-54): priority 1 to 4 shows first on the home page, 1 at the top; the rest A to Z. Optional period with fixed dates or dates that repeat every year (also across New Year). Subcategories follow the same rule on their parent's page.
+- Admin Categories tab: **Priority** dialog, priority badges, and **Home page order today**.
+- `PUT /categories/priority`; `priority` in `GET /categories` and `catalogue.json`; `site/priority.js`.
+- `timeZone` in the customer file (default Asia/Kolkata) and in `config.js`.
+- Live test `tests/e2e/category-priority.js`.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added
