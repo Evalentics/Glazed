@@ -29,7 +29,9 @@ Errors are JSON: `{ "error": "<message>" }`. Messages are safe to show to the us
 | `POST /upload-url` | yes | yes | 403 |
 | `GET /photos` | yes | yes | 403 |
 | `DELETE /photos` | yes | yes | 403 |
-| `PUT /photos/meta` | yes | yes | 403 |
+| `PUT /photos/meta`, `PATCH /photos/meta` | yes | yes | 403 |
+| `GET /order-stats` | yes | yes | 403 |
+| `POST /order-tap` | public, no sign-in | | |
 | `GET /branding`, `PUT /branding`, `POST /branding/asset-url` | 403 | yes | 403 |
 | `GET /users`, `POST /users`, `PATCH /users`, `DELETE /users` | 403 | yes | 403 |
 
@@ -280,3 +282,31 @@ Deletes an admin account. Their photos stay on the site.
 Request: `{ "email": "baker@example.com" }`. Response: `204`.
 
 Errors for `PATCH` and `DELETE`: `404` when there is no such account, `403` when the account is a super admin. Super admins can only be changed in the Cognito console or created with `scripts/create-admin.ps1 -SuperAdmin` (FR-31). This also means nobody can lock themselves out from the console.
+
+## PATCH /photos/meta
+
+Marks one cake sold out or available again (FR-41), keeping its name, description and price. Use this instead of `PUT` for the toggle, because a full `PUT` built from `catalogue.json` could undo an edit made in the last 30 seconds.
+
+Request: `{ "category": "wedding", "id": "70f311e1b91f60a2", "soldOut": true }`. Response `200` with the saved details, for example `{ "details": { "name": "Chocolate truffle cake", "price": 1250, "soldOut": true } }`.
+
+`soldOut` is also accepted by `PUT /photos/meta`. It is stored only when `true`, and appears in `catalogue.json` as `"soldOut": true`. A sold-out cake shows "Sold out" and has no Order button.
+
+Errors: `400` when `soldOut` is not `true` or `false`, `404` when the photo does not exist.
+
+## POST /order-tap (public)
+
+Counts one press of "Order on WhatsApp" (FR-42). No sign-in. The site sends it with `navigator.sendBeacon` as `text/plain`, so there is no CORS preflight, and at most once per cake per browser tab session.
+
+Request body: `{"code":"RB-0012"}`. Response: always `204`, also for unknown or malformed codes, so the endpoint reveals nothing. Only codes in `data/codes.json` are stored. The route is limited to 5 requests a second (burst 10); more get `429`.
+
+Each tap is an empty object `orders/<code>/<yyyy-mm-dd>/<time>-<random>`. No IP address or other personal data is stored. A lifecycle rule deletes taps after 400 days.
+
+## GET /order-stats
+
+Order tap counts for the admin console. Admins and super admins only.
+
+```json
+{ "counts": { "RB-0012": { "total": 14, "recent": 3 } }, "recentDays": 30 }
+```
+
+`recent` covers the last 30 days. Cakes without taps are left out. The counts are read by listing `orders/`, which is fine for tens of thousands of taps; beyond that, monthly summary files would be needed.

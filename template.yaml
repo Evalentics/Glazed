@@ -85,6 +85,13 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
               NoncurrentDays: 30
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
+          # Order button taps are only counted for about a year (FR-42).
+          - Id: expire-order-taps
+            Status: Enabled
+            Prefix: orders/
+            ExpirationInDays: 400
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
       # Any photo added to or removed from originals/ sends a message to the rebuild queue (FR-20).
       NotificationConfiguration:
         QueueConfigurations:
@@ -433,6 +440,11 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
               audience:
                 - !Ref UserPoolClient
             IdentitySource: $request.header.Authorization
+      # The public tap counter is rate-limited, so a script cannot fill the bucket with taps (FR-42).
+      RouteSettings:
+        'POST /order-tap':
+          ThrottlingRateLimit: 5
+          ThrottlingBurstLimit: 10
       # Only the site's own CloudFront domain may call the API from a browser (NFR-3).
       CorsConfiguration:
         # The condition is applied per item on purpose. With one !If around the whole list,
@@ -546,9 +558,15 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
                 - !Sub '${SiteBucket.Arn}/share/*'
             # Writes and removes a photo's name, description and price (FR-34).
             - Effect: Allow
-              Action: [s3:PutObject, s3:DeleteObject]
+              Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
               Resource: !Sub '${SiteBucket.Arn}/meta/*'
       Events:
+        SetSoldOut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: PATCH
+            Path: /photos/meta
         SetDetails:
           Type: HttpApi
           Properties:
@@ -639,6 +657,51 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             MaximumBatchingWindowInSeconds: 5
             # No ScalingConfig: Lambda refuses a MaximumConcurrency above the reserved concurrency (1),
             # and the reserved concurrency already limits the queue to one run at a time.
+
+  OrdersLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/glazed-${CustomerName}-orders'
+      RetentionInDays: 14
+
+  # Counts Order button taps per cake (FR-42). POST /order-tap is public, so visitors need no
+  # sign-in; it only accepts existing codes and is rate-limited on the API. GET /order-stats is
+  # for admins only.
+  OrdersFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrdersLogGroup
+    Properties:
+      FunctionName: !Sub 'glazed-${CustomerName}-orders'
+      Handler: functions/orders/index.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${SiteBucket.Arn}/orders/*'
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/data/codes.json'
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+              Condition:
+                StringLike:
+                  s3:prefix: ['orders/*', 'data/codes.json']
+      Events:
+        Tap:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: POST
+            Path: /order-tap
+            Auth:
+              Authorizer: NONE
+        Stats:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AdminApi
+            Method: GET
+            Path: /order-stats
 
   BrandingLogGroup:
     Type: AWS::Logs::LogGroup

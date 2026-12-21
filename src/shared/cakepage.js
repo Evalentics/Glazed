@@ -63,13 +63,14 @@ function render(photo, siteUrl, businessName) {
     <a class="brand brand-text" href="/">${esc(businessName)}</a>
     <p class="tagline"></p>
   </header>
-  <main class="content cake-page" id="cake" data-code="${esc(photo.code)}" data-name="${esc(photo.name || '')}">
+  <main class="content cake-page" id="cake" data-code="${esc(photo.code)}" data-name="${esc(photo.name || '')}" data-sold-out="${photo.soldOut ? 'true' : 'false'}">
     <a class="back-link" href="/#${esc(photo.category)}">&larr; More ${esc(displayName(photo.category))}</a>
     <article class="cake">
       <img class="cake-photo" src="/${esc(keys.displayKey(photo.category, photo.id))}" alt="${esc(title)}">
       <div class="cake-info">
         <h1>${esc(title)}</h1>
         ${price ? `<p class="cake-price">${esc(price)}</p>` : ''}
+        ${photo.soldOut ? '<p class="sold-out">Sold out for now</p>' : ''}
         <p class="cake-code">Code: ${esc(photo.code)}</p>
         ${photo.description ? `<p class="cake-description">${esc(photo.description)}</p>` : ''}
         <div class="cake-actions">

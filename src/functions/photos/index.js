@@ -2,7 +2,7 @@
 // photo (FR-16, FR-17), and saves a photo's name, description and price (FR-34).
 // S3 is the source of truth, so the list comes from the bucket, not from catalogue.json.
 
-const { S3Client, ListObjectsV2Command, DeleteObjectsCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, ListObjectsV2Command, DeleteObjectsCommand, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
 
 const config = require('../../shared/config');
 const http = require('../../shared/http');
@@ -102,6 +102,37 @@ async function setDetails(event) {
   return http.json(200, { details: values });
 }
 
+// PATCH /photos/meta with { category, id, soldOut }. Changes only the sold-out flag and keeps
+// the stored name, description and price (FR-41). The browser's copy of the details comes from
+// catalogue.json, which can be ~30 seconds old, so a full PUT from it could undo a recent edit.
+async function setSoldOut(event) {
+  const { category, id, soldOut } = http.readJson(event);
+  if (!isValidCategory(category) || typeof id !== 'string' || !config.idPattern.test(id)) {
+    return http.error(400, 'A valid category and photo id are required');
+  }
+  if (typeof soldOut !== 'boolean') return http.error(400, '"soldOut" must be true or false');
+  const exists = (await listOriginals(`${config.prefixes.originals}${category}/${id}.`)).some((p) => p.id === id);
+  if (!exists) return http.error(404, 'Photo not found');
+
+  const Key = keys.metaKey(category, id);
+  let current = {};
+  try {
+    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key }));
+    current = JSON.parse(await res.Body.transformToString());
+  } catch (err) {
+    if (err.name !== 'NoSuchKey') throw err;
+  }
+  const { details: values, errors } = details.normalize({ ...current, soldOut });
+  if (errors.length > 0) return http.error(400, errors.join('. '));
+  if (details.isEmpty(values)) {
+    await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: [{ Key }], Quiet: true } }));
+  } else {
+    await s3.send(new PutObjectCommand({ Bucket: bucket, Key, Body: JSON.stringify(values), ContentType: 'application/json' }));
+  }
+  console.log(`${category}/${id} marked ${soldOut ? 'sold out' : 'available'} by ${auth.callerEmail(event)}`);
+  return http.json(200, { details: values });
+}
+
 // Routes the request. Only admins and super admins may use these routes (FR-9).
 exports.handler = http.handle(async (event) => {
   if (!auth.isAdmin(event)) return http.error(403, 'You do not have access to photo management');
@@ -109,6 +140,7 @@ exports.handler = http.handle(async (event) => {
     case 'GET /photos': return listPhotos(event);
     case 'DELETE /photos': return deletePhoto(event);
     case 'PUT /photos/meta': return setDetails(event);
+    case 'PATCH /photos/meta': return setSoldOut(event);
     default: return http.error(405, 'Method not allowed');
   }
 });

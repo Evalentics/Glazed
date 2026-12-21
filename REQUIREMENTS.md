@@ -104,6 +104,8 @@ Initial users:
 - FR-38: Every cake has its own page at `/cake/<code>/` with its photo, name, price, code and description, and Open Graph tags (title, description and a 600 px JPEG preview image) so WhatsApp and other apps show the cake when the link is shared. Pages are written, updated and deleted with the catalogue. Colours, logo and the order button come from `branding.json` in the browser.
 - FR-39: Visitors can tap "Order on WhatsApp" in the lightbox or on the cake page. It opens a chat with the shop's WhatsApp number from `branding.json` (per customer, editable by the super admin), with a message naming the cake, its code and its link. The price is not included. Without a WhatsApp number the button is hidden.
 - FR-40: Visitors can share a cake's link with the phone's share menu, or copy it where there is none.
+- FR-41: An admin can mark a cake sold out, and available again, with one click on its photo card or in its details form. A sold-out cake keeps its photo, page and Share button, shows "Sold out", and has no Order button. Only the sold-out flag changes; the cake's other details are kept.
+- FR-42: Each press of "Order on WhatsApp" is counted per cake, at most once per cake per browser visit. Admins see the total and the last 30 days on each photo card and can sort by it. Counts are never shown on the public site, no personal data is stored, and taps older than about 400 days are removed. A tap is not a confirmed order. The public counting endpoint accepts only existing codes and is rate-limited.
 
 ## 6. Non-Functional Requirements
 
@@ -197,7 +199,15 @@ All admin routes need `Authorization: Bearer <id token>`.
 | `POST /upload-url` | `{ category, contentType, fileSize }` | `{ url, fields, key }` (presigned POST) |
 | `GET /photos?category=x` | none | `{ photos: [{ id, category, thumbUrl, uploadedAt }] }` |
 | `DELETE /photos` | `{ category, id }` | `204` |
-| `PUT /photos/meta` | `{ category, id, name, description, price, priceNote }` | `{ details }` with the saved, cleaned fields |
+| `PUT /photos/meta` | `{ category, id, name, description, price, priceNote, soldOut }` | `{ details }` with the saved, cleaned fields |
+| `PATCH /photos/meta` | `{ category, id, soldOut }` | `{ details }`; other details are kept |
+| `GET /order-stats` | none | `{ counts: { "<code>": { total, recent } }, recentDays }` |
+
+Public, no sign-in:
+
+| Method and path | Request | Response |
+|---|---|---|
+| `POST /order-tap` | `{ code }` as `text/plain` | `204`, also for unknown codes |
 
 Super admin only:
 
@@ -265,6 +275,7 @@ glazed/
 | M6 Hardening and docs | Security headers, README, deploy script | NFR-3 checklist passes. A new developer can deploy from the README |
 | M7 Cake details | Name, description and price per photo: API, catalogue, admin form, public grid and lightbox | FR-34 to FR-36 verified on the live stack |
 | M8 Codes and WhatsApp orders | Cake codes, cake pages with link previews, Order on WhatsApp, Share, code search | FR-37 to FR-40 verified on the live stack |
+| M9 Sold out and order taps | Sold-out toggle, order tap counter (`orders` Lambda), admin counts and sort | FR-41 and FR-42 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.

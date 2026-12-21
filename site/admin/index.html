@@ -106,8 +106,14 @@
               <input id="photo-search" type="search" placeholder="Find by code or name, e.g. RB-0012" autocomplete="off">
               <label for="filter-category" class="visually-hidden">Show category</label>
               <select id="filter-category"></select>
+              <label for="photo-sort" class="visually-hidden">Sort</label>
+              <select id="photo-sort">
+                <option value="newest">Newest first</option>
+                <option value="taps">Most order taps</option>
+              </select>
             </div>
           </div>
+          <p class="hint">Order taps count how often visitors pressed Order on WhatsApp for each cake. Only admins see them. A tap is not a confirmed order.</p>
           <p id="photos-empty" class="muted" hidden>No photos yet.</p>
           <ul id="photo-list" class="admin-photos"></ul>
         </section>
@@ -131,6 +137,7 @@
                 <input id="d-priceNote" type="text" maxlength="20" placeholder="per kg, onwards">
               </div>
             </div>
+            <label class="inline"><input id="d-soldOut" type="checkbox"> Sold out for now (the photo stays, the Order button is hidden)</label>
             <p class="hint">Everything is optional. Leave the price empty to show no price.</p>
             <p id="details-error" class="message" role="alert" hidden></p>
             <div class="form-actions">

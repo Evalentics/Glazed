@@ -39,6 +39,8 @@ function normalize(input) {
   const description = text(src.description, 'Description', lim.descriptionMax, true, errors);
   const p = price(src.price, errors);
   const priceNote = text(src.priceNote, 'Price note', lim.priceNoteMax, false, errors);
+  // Sold out hides the Order button but keeps the photo on the site (FR-41).
+  if (src.soldOut !== undefined && src.soldOut !== null && typeof src.soldOut !== 'boolean') errors.push('Sold out must be true or false');
   if (name) details.name = name;
   if (description) details.description = description;
   if (p !== null) details.price = p;
@@ -46,6 +48,8 @@ function normalize(input) {
     if (p === null) errors.push('A price note needs a price');
     else details.priceNote = priceNote;
   }
+  // Stored only when true, so an available cake with no other details stores nothing.
+  if (src.soldOut === true) details.soldOut = true;
   return { details, errors };
 }
 

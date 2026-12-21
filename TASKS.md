@@ -74,3 +74,11 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Shop WhatsApp number in Raasa Bake branding (`+919356226488`)
 - [x] Deploy and live end-to-end check (22/22 incl. Share copy fallback)
 - [x] Docs
+
+## M9 Sold out and order taps
+- [x] Sold-out flag in details, catalogue and cake pages; hidden Order button (FR-41)
+- [x] `PATCH /photos/meta` so the toggle keeps other details
+- [x] `orders` Lambda: public rate-limited `POST /order-tap`, admin `GET /order-stats`; lifecycle rule (FR-42)
+- [x] Admin console: Mark sold out / available, order taps on cards, sort by taps
+- [x] Unit tests (59) and live end-to-end check (21/21)
+- [x] Docs

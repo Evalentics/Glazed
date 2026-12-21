@@ -163,6 +163,9 @@ a { color: var(--color-primary); }
 .thumb-name { font-weight: 600; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thumb-price { color: var(--color-primary); font-weight: 600; font-size: 0.9rem; }
 .thumb-code { color: var(--color-muted); font-size: 0.8rem; letter-spacing: 0.03em; }
+/* Sold-out label (FR-41). Dark red on white or cream stays above 4.5:1. */
+.sold-out { display: inline-block; font-weight: 700; font-size: 0.8rem; color: #8a1c12; letter-spacing: 0.04em; text-transform: uppercase; }
+.lightbox .sold-out { color: #ffb4a8; font-size: 0.9rem; }
 
 /* Buttons, shared by the public site, the cake pages and the admin console. */
 .button {

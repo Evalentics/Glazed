@@ -18,7 +18,9 @@
   // photos are chosen; stageCount: makes unique input ids; uploading: true while an upload runs.
   const state = {
     // codes: cake code of each photo by "category/id", read from catalogue.json (FR-37).
+    // taps: order tap counts by code (FR-42); recentDays: the window of the "recent" count.
     pool: null, pendingUser: null, photos: [], email: '', isSuper: false, savedDetails: new Map(), editing: null, codes: new Map(),
+    taps: {}, recentDays: 30,
     staged: [], finished: [], stageCount: 0, uploading: false,
   };
 
@@ -238,7 +240,7 @@
       return;
     }
     state.photos = res.data.photos;
-    await attachDetails(state.photos);
+    await Promise.all([attachDetails(state.photos), loadTaps()]);
     const names = categories();
     fillSelect($('existing-category'), names);
     fillSelect($('filter-category'), names, 'All categories');
@@ -260,8 +262,8 @@
       if (res.ok) {
         for (const c of (await res.json()).categories) {
           for (const p of c.photos) {
-            const { name, description, price, priceNote } = p;
-            fromCatalogue.set(`${c.name}/${p.id}`, { name, description, price, priceNote });
+            const { name, description, price, priceNote, soldOut } = p;
+            fromCatalogue.set(`${c.name}/${p.id}`, { name, description, price, priceNote, soldOut });
             if (p.code) state.codes.set(`${c.name}/${p.id}`, p.code);
           }
         }
@@ -293,6 +295,7 @@
     $('d-description').value = d.description || '';
     $('d-price').value = typeof d.price === 'number' ? String(d.price) : '';
     $('d-priceNote').value = d.priceNote || '';
+    $('d-soldOut').checked = Boolean(d.soldOut);
     $('details-error').hidden = true;
     $('details-dialog').showModal();
     $('d-name').focus();
@@ -314,8 +317,10 @@
       description: inputs.description.value,
       price: priceRaw ? Number(priceRaw) : '',
       priceNote: inputs.priceNote.value,
+      // Upload cards have no sold-out box; a new cake is always available.
+      soldOut: Boolean(inputs.soldOut && inputs.soldOut.checked),
     };
-    const empty = !values.name.trim() && !values.description.trim() && values.price === '' && !values.priceNote.trim();
+    const empty = !values.name.trim() && !values.description.trim() && values.price === '' && !values.priceNote.trim() && !values.soldOut;
     return { values, empty };
   }
 
@@ -324,7 +329,7 @@
     e.preventDefault();
     const { photo } = state.editing;
     const error = $('details-error');
-    const read = readDetailInputs({ name: $('d-name'), description: $('d-description'), price: $('d-price'), priceNote: $('d-priceNote') });
+    const read = readDetailInputs({ name: $('d-name'), description: $('d-description'), price: $('d-price'), priceNote: $('d-priceNote'), soldOut: $('d-soldOut') });
     if (read.error) {
       error.textContent = read.error;
       error.hidden = false;
@@ -358,6 +363,42 @@
     }
   }
 
+  // Flips a cake between sold out and available (FR-41). Only the flag is sent; the server keeps
+  // the stored name, description and price, because this page's copy may be a little out of date.
+  async function toggleSoldOut(photo, button) {
+    const d = photo.details || {};
+    const body = { category: photo.category, id: photo.id, soldOut: !d.soldOut };
+    button.disabled = true;
+    try {
+      const res = await api('PATCH', '/photos/meta', body);
+      if (res.status === 200) {
+        photo.details = res.data.details;
+        state.savedDetails.set(`${photo.category}/${photo.id}`, res.data.details);
+        renderPhotos();
+        showMessage(body.soldOut ? 'Marked sold out. The Order button disappears from the website within about 30 seconds.' : 'Marked available. The Order button is back within about 30 seconds.', true);
+      } else {
+        button.disabled = false;
+        showMessage((res.data && res.data.error) || 'That did not work. Please try again.');
+      }
+    } catch (err) {
+      button.disabled = false;
+      if (err.message !== 'signed out') showMessage('That did not work. Please try again.');
+    }
+  }
+
+  // Loads the order tap counts (FR-42). Failure is not fatal; the list just shows no counts.
+  async function loadTaps() {
+    try {
+      const res = await api('GET', '/order-stats');
+      if (res.status === 200) {
+        state.taps = res.data.counts || {};
+        state.recentDays = res.data.recentDays || 30;
+      }
+    } catch {
+      // Keep the previous counts.
+    }
+  }
+
   // Wires up the details dialog. Esc and Cancel close it without saving.
   function setUpDetails() {
     $('details-form').addEventListener('submit', saveDetails);
@@ -380,6 +421,11 @@
       const code = (state.codes.get(`${p.category}/${p.id}`) || '').toLowerCase();
       return code.includes(query) || ((p.details && p.details.name) || '').toLowerCase().includes(query);
     });
+    // The API returns newest first; "Most order taps" sorts by the last 30 days, then all time.
+    if ($('photo-sort').value === 'taps') {
+      const tapsOf = (p) => state.taps[state.codes.get(`${p.category}/${p.id}`)] || { total: 0, recent: 0 };
+      shown.sort((a, b) => tapsOf(b).recent - tapsOf(a).recent || tapsOf(b).total - tapsOf(a).total);
+    }
     $('photos-empty').hidden = shown.length > 0;
     $('photos-empty').textContent = query ? `No photo matches "${$('photo-search').value.trim()}".` : 'No photos yet.';
 
@@ -414,8 +460,21 @@
       // The code is given by the catalogue builder, so a new photo has none for a few seconds.
       const code = document.createElement('p');
       code.className = 'photo-code';
-      code.textContent = state.codes.get(`${photo.category}/${photo.id}`) || 'Code: being assigned';
-      info.append(title, ...(price.textContent ? [price] : []), code, where);
+      const codeText = state.codes.get(`${photo.category}/${photo.id}`);
+      code.textContent = codeText || 'Code: being assigned';
+      // Order taps, visible to admins only (FR-42).
+      const taps = document.createElement('p');
+      taps.className = 'photo-taps';
+      const t = codeText && state.taps[codeText];
+      taps.textContent = t ? `Order taps: ${t.total} (${t.recent} in ${state.recentDays} days)` : 'Order taps: 0';
+      const badge = [];
+      if (d.soldOut) {
+        const s = document.createElement('p');
+        s.className = 'sold-out';
+        s.textContent = 'Sold out';
+        badge.push(s);
+      }
+      info.append(title, ...badge, ...(price.textContent ? [price] : []), code, taps, where);
 
       const actions = document.createElement('div');
       actions.className = 'photo-actions';
@@ -431,7 +490,14 @@
       del.textContent = 'Delete';
       del.setAttribute('aria-label', `Delete ${label}`);
       del.addEventListener('click', () => deletePhoto(photo, del));
-      actions.append(edit, del);
+      // One click to stop or allow orders without opening the form (FR-41).
+      const sold = document.createElement('button');
+      sold.type = 'button';
+      sold.className = 'button secondary';
+      sold.textContent = d.soldOut ? 'Mark available' : 'Mark sold out';
+      sold.setAttribute('aria-label', `${sold.textContent}: ${label}`);
+      sold.addEventListener('click', () => toggleSoldOut(photo, sold));
+      actions.append(edit, sold, del);
 
       item.append(img, info, actions);
       list.append(item);
@@ -773,6 +839,7 @@
     $('upload-clear').addEventListener('click', () => { for (const item of [...state.staged]) unstage(item); });
     $('filter-category').addEventListener('change', renderPhotos);
     $('photo-search').addEventListener('input', renderPhotos);
+    $('photo-sort').addEventListener('change', renderPhotos);
   }
 
   // ---------- Start ----------

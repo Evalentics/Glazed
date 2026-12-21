@@ -227,3 +227,6 @@ textarea {
 }
 .photo-filters select { width: auto; }
 .admin-photos .photo-code { font-weight: 600; letter-spacing: 0.03em; }
+/* Order tap counts on each photo card, admins only (FR-42). */
+.admin-photos .photo-taps { font-size: 0.8rem; }
+.admin-photos .sold-out { margin: 0.15rem 0; }

@@ -26,6 +26,22 @@
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
   }
 
+  // Counts one Order tap for a cake, for the shop's statistics (FR-42). Fire and forget: it never
+  // delays opening WhatsApp. sendBeacon with text/plain needs no CORS preflight. Each cake is
+  // counted once per browser tab session, so repeated taps by one visitor count once.
+  // Inputs: API base URL from config.js and the cake code.
+  function trackTap(apiUrl, code) {
+    try {
+      if (!apiUrl || !root.navigator || !root.navigator.sendBeacon) return;
+      const seen = `glazed-tap-${code}`;
+      if (root.sessionStorage && root.sessionStorage.getItem(seen)) return;
+      root.navigator.sendBeacon(`${apiUrl}/order-tap`, new Blob([JSON.stringify({ code })], { type: 'text/plain' }));
+      if (root.sessionStorage) root.sessionStorage.setItem(seen, '1');
+    } catch {
+      // Counting must never break ordering.
+    }
+  }
+
   // Shares a cake link: the phone's own share menu when there is one, otherwise copies the link.
   // Input: { title, text, url }. Returns "shared", "copied", "cancelled" or "failed".
   async function share(data) {
@@ -50,7 +66,7 @@
     return { copied: 'Link copied. Paste it into WhatsApp or any app.', failed: 'Could not share. Copy the address from the browser.' }[result] || '';
   }
 
-  const api = { cakeUrl, orderMessage, orderLink, share, shareStatus };
+  const api = { cakeUrl, orderMessage, orderLink, trackTap, share, shareStatus };
   root.GlazedOrder = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

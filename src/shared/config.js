@@ -59,6 +59,14 @@ module.exports = {
     Verdana: 'Verdana, Geneva, sans-serif',
   },
 
+  // Order button taps per cake, shown only in the admin console (FR-42). One empty S3 object per
+  // tap under orders/<code>/<yyyy-mm-dd>/, removed by a lifecycle rule after keepDays.
+  orders: {
+    prefix: 'orders/',
+    recentDays: 30,
+    keepDays: 400,
+  },
+
   // Optional details per photo: name, description and price in whole rupees (FR-34).
   photoDetails: {
     nameMax: 60,

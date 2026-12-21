@@ -112,6 +112,7 @@
         info.className = 'thumb-info';
         addText(info, 'p', 'thumb-name', photo.name);
         addText(info, 'p', 'thumb-price', priceText(photo));
+        if (photo.soldOut) addText(info, 'p', 'sold-out', 'Sold out');
         addText(info, 'p', 'thumb-code', photo.code);
         item.append(info);
       }
@@ -156,6 +157,7 @@
     addText(caption, 'p', 'lightbox-name', photo.name);
     addText(caption, 'p', 'lightbox-price', priceText(photo));
     addText(caption, 'p', 'lightbox-description', photo.description);
+    if (photo.soldOut) addText(caption, 'p', 'sold-out', 'Sold out for now');
     if (photo.code) addText(caption, 'p', 'lightbox-code', `Code: ${photo.code}`);
     if (photo.code) caption.append(cakeActions(photo));
     addText(caption, 'p', 'lightbox-count', `${state.index + 1} of ${photos.length}`);
@@ -175,13 +177,16 @@
     if (!O) return box;
     const url = O.cakeUrl(location.origin, photo.code);
     const link = O.orderLink(state.whatsapp, O.orderMessage(state.siteName, photo, url));
-    if (link) {
+    // A sold-out cake keeps its photo but cannot be ordered (FR-41).
+    if (link && !photo.soldOut) {
       const a = document.createElement('a');
       a.className = 'button order-button';
       a.href = link;
       a.target = '_blank';
       a.rel = 'noopener';
       a.textContent = 'Order on WhatsApp';
+      const cfg = window.GLAZED_CONFIG || {};
+      a.addEventListener('click', () => O.trackTap(cfg.apiUrl, photo.code));
       box.append(a);
     }
     const share = document.createElement('button');

@@ -15,11 +15,14 @@
     const business = (b && b.businessName) || document.querySelector('.brand').textContent;
     const link = O.orderLink(b && b.contact && b.contact.whatsapp, O.orderMessage(business, cake, url));
     const order = document.getElementById('order');
-    if (link) {
+    // A sold-out cake cannot be ordered (FR-41); its page says so instead.
+    if (link && page.dataset.soldOut !== 'true') {
       order.href = link;
       order.target = '_blank';
       order.rel = 'noopener';
       order.hidden = false;
+      const cfg = window.GLAZED_CONFIG || {};
+      order.addEventListener('click', () => O.trackTap(cfg.apiUrl, cake.code));
     }
     document.getElementById('share').addEventListener('click', async () => {
       const title = cake.name || `Cake ${cake.code}`;

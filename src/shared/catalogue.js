@@ -57,7 +57,7 @@ function buildCatalogue(photos, generatedAt) {
           uploadedAt: p.uploadedAt,
         };
         // Fixed field order, so the same details always give the same file.
-        for (const field of ['name', 'description', 'price', 'priceNote']) {
+        for (const field of ['name', 'description', 'price', 'priceNote', 'soldOut']) {
           if (p.details && p.details[field] !== undefined) entry[field] = p.details[field];
         }
         return entry;
