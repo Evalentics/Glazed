@@ -201,6 +201,27 @@ test('the sample zip plans cleanly', async () => {
   assert.equal(plan.groups.filter((g) => g.newParent).length, 2);
 });
 
+test('the test zip gives the review described in samples/README.md', async () => {
+  const fs = require('fs');
+  const dir = require('path').join(__dirname, '..', 'samples');
+  const zip = new Blob([fs.readFileSync(`${dir}/bulk-import-test.zip`)]);
+  const entries = await bulk.readZipDirectory(zip);
+  const layout = bulk.findLayout(entries);
+  assert.equal(layout.root, '');
+  const csv = bulk.readCsvDetails(bulk.parseCsv(bulk.decodeCsv(await bulk.readEntry(zip, layout.csv)).text), limits);
+  const plan = bulk.planImport({ entries, root: layout.root, csv, maxPhotos: 1000 });
+  const ready = plan.photos.filter((p) => p.status === 'ready').map((p) => p.fileName).sort();
+  assert.deepEqual(ready, ['test-hindi.png', 'test-large.png', 'test-no-details.png', 'test-rainbow.png', 'test-truffle.png', 'test-unicorn.png']);
+  const errors = plan.problems.filter((p) => p.level === 'error').map((p) => p.path).sort();
+  assert.deepEqual(errors, ['Test Birthday/test-in-parent-folder.png', 'Test Deep/Level 2/Level 3/test-too-deep.png', 'Test Fusion/test-bad-price.png', 'Test Wedding/test-iphone.heic', 'test-loose-photo.png']);
+  assert.match(plan.problems.filter((p) => p.level === 'warning').map((p) => p.message).join(), /test-not-in-zip\.png/);
+  assert.equal(plan.ignored, 1, 'notes.txt; the macOS and Windows files are skipped silently');
+  assert.equal(new Set(plan.photos.filter((p) => p.status === 'ready').map((p) => p.group)).size, 4);
+  const ansi = new Blob([fs.readFileSync(`${dir}/bulk-import-test-ansi-csv.zip`)]);
+  const ae = await bulk.readZipDirectory(ansi);
+  assert.match(bulk.decodeCsv(await bulk.readEntry(ansi, bulk.findLayout(ae).csv)).error, /CSV UTF-8/);
+});
+
 test('keeps the original file name privately in details', () => {
   const r = details.normalize({ name: 'Cake', originalName: 'C:\\Photos\\IMG_0042.JPG' });
   assert.equal(r.details.originalName, 'IMG_0042.JPG');
