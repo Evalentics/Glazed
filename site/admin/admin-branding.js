@@ -16,6 +16,8 @@
     ['b-heading', 'fonts.heading'], ['b-body', 'fonts.body'],
     ['b-phone', 'contact.phone'], ['b-whatsapp', 'contact.whatsapp'], ['b-email', 'contact.email'],
     ['b-address', 'contact.address'], ['b-footer', 'footer'],
+    ['b-seoTitle', 'seo.title'], ['b-seoDescription', 'seo.description'], ['b-seoArea', 'seo.area'],
+    ['b-seoGoogleProfile', 'seo.googleProfile'],
   ];
   // Upload kind -> place in branding.json.
   const ASSETS = { logo: 'logo', favicon: 'favicon', hero: 'hero.image' };

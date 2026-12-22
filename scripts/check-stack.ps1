@@ -7,7 +7,11 @@ param([Parameter(Mandatory = $true)][string]$Customer)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$s = Get-Content (Join-Path $repo "customers/$Customer.json") -Raw | ConvertFrom-Json
+$settingsFile = Join-Path $repo "customers/$Customer/settings.json"
+# Older layout: one file per customer directly in customers/.
+if (-not (Test-Path $settingsFile)) { $settingsFile = Join-Path $repo "customers/$Customer.json" }
+if (-not (Test-Path $settingsFile)) { throw "No settings file at customers/$Customer/settings.json." }
+$s = Get-Content $settingsFile -Raw | ConvertFrom-Json
 $aws = @('--profile', $s.awsProfile, '--region', $s.region)
 $stack = "glazed-$($s.customerName)"
 $failures = 0

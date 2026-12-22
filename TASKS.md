@@ -117,3 +117,13 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] `site/priority.js`: periods (fixed and yearly, across New Year, 29 Feb), sorting, shop time zone; public home page and parent page sort by it
 - [x] Admin console: Priority dialog, badges, "Home page order today" list; `timeZone` in `config.js`
 - [x] Unit tests (104 in total), live end-to-end check `tests/e2e/category-priority.js` (23/23) and docs
+
+## M14 Search engines (step 1)
+- [x] Search engines section in branding (title, description, area, Google Business Profile link), checked in `src/shared/branding.js`
+- [x] `src/shared/seo.js`: home page tags, Bakery and Product data, robots.txt, sitemap.xml; Product data on cake pages
+- [x] Catalogue builder writes the home page tags, robots.txt and sitemap.xml when they change; runs after branding saves (S3 notification) and after each deploy (queue message from `deploy.ps1`)
+- [x] Public site keeps the search title on the home view
+- [x] Unit tests (112 in total), live check `tests/e2e/seo.js` (6/6), `docs/SEO-SETUP.md` for Search Console and the Business Profile
+- [x] Step 3: Search Console verified (HTML file in `customers/raasa-bake/site/`) and sitemap submitted
+- [ ] Step 3 by the shop: Business Profile checklist, reviews, Rich Results Test (`docs/SEO-SETUP.md`)
+- [ ] Step 2 (category pages), to be decided after 4 to 8 weeks of Search Console data

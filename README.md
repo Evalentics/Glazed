@@ -44,7 +44,7 @@ Lambda dependencies (`sharp`, the S3 presigned-POST helper) live in `src/package
 
 ## Deploy
 
-Each customer has a settings file in `customers/`, for example `customers/raasa-bake.json`:
+Each customer has a folder in `customers/` with a settings file, for example `customers/raasa-bake/settings.json`. Files in its `site/` subfolder, such as a Google verification file, are uploaded to that customer's website only:
 
 | Field | Meaning |
 |---|---|
@@ -99,7 +99,8 @@ Cognito's built-in email allows about 50 messages a day, which is enough for a f
 10. To rename a category, choose it in the category filter above the photo list and press **Rename category**. If only the wording changes, it updates within 30 seconds. If the link changes, the photos move to the new folder in about a minute; cake codes, cake pages and old links keep working. Choosing the name of another category merges the two, after a warning with both photo counts. There is no undo button; rename back, or restore files from S3 versions within 30 days.
 11. To add many photos with their details at once, use **Import zip**: folders become categories (and parents), and an optional CSV gives names, prices and descriptions. A review shows everything before anything is uploaded, and a results file lists each cake code afterwards. See `samples/bulk-import-sample.zip` and `docs/USER_GUIDE.md`. Every upload is made smaller in the browser first (2,500 pixels on the longest side), so photos up to 50 MB can be chosen.
 12. To show some categories first on the home page, for example New Year cakes in December, press **Priority** on them in the Categories tab: priority 1 to 4 shows first (1 at the top), 5 is normal (A to Z). A priority can apply only during fixed dates or dates that repeat every year. **Home page order today** shows the result.
-13. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
+13. Search engines (super admins): the Branding tab's **Search engines** section sets the home page title and description Google shows, the area served and the Google Business Profile link. The site writes `robots.txt`, `sitemap.xml` and schema.org data by itself. See `docs/SEO-SETUP.md` for Google Search Console and the Business Profile.
+14. To delete, press Delete on a photo and confirm. A category disappears when its last photo is deleted. A deleted photo can be restored from S3 versioning for 30 days.
 
 Photos can also be uploaded in the S3 console to `originals/<category>/<id>.<ext>` (id: 6 to 40 lowercase letters or digits). Files that do not follow this pattern are ignored.
 
@@ -126,7 +127,7 @@ If the customer is leaving for good, empty and delete the bucket afterwards. Ver
 
 ```
 template.yaml           SAM template: bucket, CloudFront, Cognito, API, SQS, Lambdas
-customers/              one settings file per customer
+customers/              one folder per customer: settings.json, and site/ for files only its website gets
 src/functions/          one folder per Lambda (presign, photos, categories, build-catalogue, orders, branding, users)
 src/shared/             shared logic; config.js holds every limit and setting
 site/                   public site (index.html, app.js, styles.css); branding.js applies branding.json
@@ -146,4 +147,4 @@ Super admins see two more tabs in the admin console:
 
 Admins do not see these tabs, and the API refuses them with 403.
 
-The first `branding.json` of a customer comes from the product defaults plus the `branding` section of `customers/<name>.json`, written once by `deploy.ps1`. After that the editor is the only place to change it.
+The first `branding.json` of a customer comes from the product defaults plus the `branding` section of `customers/<name>/settings.json`, written once by `deploy.ps1`. After that the editor is the only place to change it.

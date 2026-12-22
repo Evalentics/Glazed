@@ -115,7 +115,7 @@ Measured on the live stack: a photo appears in `catalogue.json` 23 to 25 seconds
 
 Each customer's look is one file, `site/branding.json`, served by CloudFront at `/branding.json`.
 
-1. On the first deploy, `scripts/deploy.ps1` writes it from the product defaults (`src/shared/branding.js`) plus the optional `branding` section of `customers/<name>.json`. It never overwrites an existing file.
+1. On the first deploy, `scripts/deploy.ps1` writes it from the product defaults (`src/shared/branding.js`) plus the optional `branding` section of `customers/<name>/settings.json`. It never overwrites an existing file.
 2. The super admin edits it in the admin console. The `branding` Lambda validates every value, writes the file and clears its CloudFront cache (FR-27, FR-28). Logos and images upload straight to `branding/` with a presigned POST, each under a new random name.
 3. `site/branding.js` loads the file on every page and applies it: colours and fonts as CSS variables, the logo or name, tagline, hero, contact details and footer (FR-26, FR-32). The admin header and the editor's live preview use the same code. The header and footer stay hidden until the file has loaded, so visitors never see the default look flash first. If the file cannot be loaded, the page shows the defaults from `styles.css`.
 
@@ -169,3 +169,13 @@ Admins give a category or parent a priority from 1 (first) to 5 (normal), option
 - **Published** by the catalogue builder on each category and parent in `catalogue.json`.
 - **Sorted in the browser** by `site/priority.js`, which both the public site and the admin console load. It works out today's date in the shop's time zone (`timeZone` in `config.js`, from the customer file, default Asia/Kolkata), checks each period, and sorts priority 1 to 4 first and the rest A to Z.
 - **Why in the browser:** a period must start at midnight. If the builder sorted the cards, it would need a scheduled job every night and a rebuild at each boundary. In the browser the order is always right for today, with no job and no cost. The catalogue does not change when a period starts or ends.
+
+## Search engines
+
+The public site is one page that draws its views with JavaScript, but search engines and link previews need real HTML (FR-55 to FR-57).
+
+- `src/shared/seo.js` makes the home page tags (title, description, canonical, link-preview tags and schema.org `Bakery` data), `robots.txt` and `sitemap.xml`. `src/shared/cakepage.js` adds schema.org `Product` data to cakes with a price. JSON-LD is a data block that browsers do not run, so the strict CSP still allows no inline code.
+- The catalogue builder writes all three files, only when their content changed, and clears them from the CloudFront cache. It fills the home page between the `<!-- seo:start -->` and `<!-- seo:end -->` markers of `site/index.html`, so it can run again on its own output.
+- It runs when photos change, when `site/branding.json` is saved (an S3 notification to the same queue), and after every deploy: the deploy uploads the repo's `index.html`, which has default tags, and `deploy.ps1` then sends a message to the queue so the builder writes them back within seconds.
+- `app.js` keeps the title written into the page for the home view, and takes the business name for WhatsApp messages from `og:site_name` until `branding.json` has loaded.
+- Category views use `#` links and are not separate pages for search engines. Static category pages are possible later in the same way as cake pages (see `docs/SEO-SETUP.md`).

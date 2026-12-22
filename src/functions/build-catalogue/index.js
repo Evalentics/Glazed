@@ -1,7 +1,9 @@
 // Rebuilds the photo catalogue. Triggered through SQS whenever a file is added to or removed from originals/
 // or meta/. It makes missing thumbnails, display images and share images, removes generated and details
 // files whose original is gone, gives every photo a cake code (FR-37), writes one page per cake (FR-38),
-// and rewrites catalogue.json with each photo's code, name, description and price.
+// and rewrites catalogue.json with each photo's code, name, description and price. It also keeps the
+// home page's search tags, robots.txt and sitemap.xml up to date (FR-55, FR-56); it runs when
+// branding.json changes and after every deploy for that.
 // It always looks at the whole bucket instead of the event contents, so running it twice gives the same result (FR-23).
 
 const crypto = require('crypto');
@@ -23,6 +25,8 @@ const { normalize: normalizeDetails, publicDetails } = require('../../shared/det
 const codes = require('../../shared/codes');
 const cakePage = require('../../shared/cakepage');
 const cats = require('../../shared/categories');
+const seo = require('../../shared/seo');
+const brandingRules = require('../../shared/branding');
 
 const s3 = new S3Client({});
 const cloudfront = new CloudFrontClient({});
@@ -102,6 +106,17 @@ async function readJson(key) {
   try {
     const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     return JSON.parse(await res.Body.transformToString());
+  } catch (err) {
+    if (err.name === 'NoSuchKey') return null;
+    throw err;
+  }
+}
+
+// Reads a text file from the bucket. Input: key. Returns the text, or null when it does not exist.
+async function readText(key) {
+  try {
+    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    return await res.Body.transformToString();
   } catch (err) {
     if (err.name === 'NoSuchKey') return null;
     throw err;
@@ -188,21 +203,47 @@ async function moveFolder(from, to, codeState) {
   return moves.length;
 }
 
-// Reads the business name for the cake pages, or a neutral fallback.
-async function businessName() {
+// Reads branding.json, cleaned by the same rules as the editor, for the cake pages and search tags.
+// A missing or unreadable file gives the defaults with a neutral name, so pages are still written.
+async function readBranding() {
   try {
     const b = await readJson(config.files.branding);
-    return (b && b.businessName) || 'Cakes';
-  } catch {
-    return 'Cakes';
+    if (b) return brandingRules.normalize(b).branding;
+  } catch (err) {
+    console.error(`Failed to read branding: ${err.message}`);
   }
+  return { ...brandingRules.defaults(), businessName: 'Cakes' };
+}
+
+// Writes a site file only when its content changed. Inputs: key, text and content type.
+// Returns true when it was written.
+async function writeIfChanged(key, text, type) {
+  if ((await readText(key)) === text) return false;
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: text, ContentType: type, CacheControl: 'public, max-age=300' }));
+  return true;
+}
+
+// Keeps the search engine files current (FR-55, FR-56): the tags in the home page, robots.txt
+// and sitemap.xml. Inputs: branding and the codes of the cakes on the site. Returns the CloudFront
+// paths that changed.
+async function syncSeo(branding, cakeCodes) {
+  const paths = [];
+  const home = await readText(config.files.home);
+  if (home !== null) {
+    const next = seo.injectHome(home, seo.homeHead(branding, siteUrl));
+    if (next === null) console.warn('index.html has no seo markers; its search tags were not written');
+    else if (next !== home && await writeIfChanged(config.files.home, next, 'text/html; charset=utf-8')) paths.push('/', '/index.html');
+  }
+  if (await writeIfChanged(config.files.robots, seo.robots(siteUrl), 'text/plain; charset=utf-8')) paths.push('/robots.txt');
+  if (await writeIfChanged(config.files.sitemap, seo.sitemap(siteUrl, cakeCodes), 'application/xml; charset=utf-8')) paths.push('/sitemap.xml');
+  return paths;
 }
 
 // Writes the page of every ready photo whose content changed, and deletes pages of removed photos.
-// Inputs: ready photos (with code and details), code state, removed codes.
+// Inputs: ready photos (with code and details), code state, removed codes, category state and the
+// business name.
 // Returns how many pages were written or deleted.
-async function syncPages(ready, state, removed, catState) {
-  const name = await businessName();
+async function syncPages(ready, state, removed, catState, name) {
   let changed = 0;
   await inGroups(ready, PARALLEL_SMALL, async (photo) => {
     const title = cats.pathOf(photo.category, catState);
@@ -294,7 +335,8 @@ exports.handler = async () => {
     if (metaSet.has(key)) photo.details = await readDetails(key);
   });
 
-  const pagesChanged = await syncPages(ready, state, assigned.removed, catState);
+  const branding = await readBranding();
+  const pagesChanged = await syncPages(ready, state, assigned.removed, catState, branding.businessName);
   // The code list is saved before the catalogue, so a code shown on the site is always on record.
   if (assigned.changed || pagesChanged > 0) {
     await s3.send(new PutObjectCommand({
@@ -325,7 +367,8 @@ exports.handler = async () => {
 
   // CloudFront paths are relative to the site/ origin path (FR-22). One wildcard covers all cake
   // pages and counts as one path towards the 1,000 free paths a month.
-  const paths = [...(written ? ['/catalogue.json'] : []), ...(pagesChanged > 0 ? ['/cake/*'] : [])];
+  const seoPaths = await syncSeo(branding, ready.map((p) => p.code));
+  const paths = [...(written ? ['/catalogue.json'] : []), ...(pagesChanged > 0 ? ['/cake/*'] : []), ...seoPaths];
   if (paths.length > 0) {
     await cloudfront.send(
       new CreateInvalidationCommand({
@@ -341,6 +384,7 @@ exports.handler = async () => {
     failed: failed.size,
     removed: plan.orphans.length,
     newCodes: state.next - before.next,
+    seoFilesChanged: seoPaths.length,
     renamedFiles: moved,
     pagesChanged,
     catalogueWritten: written,

@@ -147,6 +147,16 @@ Open the **Branding** tab to change, without any technical help:
 
 A preview shows the result while you edit. If text would be hard to read, the editor warns you. **Reset to defaults** and **Undo changes** fill the form without saving. Press **Save**; visitors see the change within about a minute.
 
+## 8a. Super admins: Search engines
+
+The **Branding** tab has a **Search engines** section:
+
+- **Search title** and **Search description**: what Google shows for the home page. Leave them empty to use the business name, tagline and area.
+- **Area served**, for example "Pune".
+- **Google Business Profile link**.
+
+The address, phone (or WhatsApp number) and email from Branding are also given to search engines, so keep them exactly as on the Google Business Profile. Changes reach the website within about a minute; Google picks them up over the following days. Setting up Google Search Console and the Business Profile is described in `docs/SEO-SETUP.md`.
+
 ## 9. Super admins: Users
 
 Open the **Users** tab to:

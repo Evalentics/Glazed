@@ -41,6 +41,12 @@ module.exports = {
       email: 100,
       whatsapp: 16,
       address: 200,
+      // Search engine settings (FR-55): the home page title and description shown in Google,
+      // the area served, and the Google Business Profile link.
+      seoTitle: 70,
+      seoDescription: 160,
+      seoArea: 60,
+      seoGoogleProfile: 300,
     },
     // WCAG AA for normal text (FR-30). Below this the editor warns, but saving is still allowed.
     minContrast: 4.5,
@@ -130,6 +136,11 @@ module.exports = {
   files: {
     catalogue: 'site/catalogue.json',
     branding: 'site/branding.json',
+    // The public home page, which the builder fills with search tags, and the files for search
+    // engines (FR-55, FR-56).
+    home: 'site/index.html',
+    robots: 'site/robots.txt',
+    sitemap: 'site/sitemap.xml',
   },
 
   // Cognito group names (FR-9).

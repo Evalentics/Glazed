@@ -69,4 +69,4 @@ Example: `GET /stats` returning photo counts, for admins.
 
 - **Content-Security-Policy** (`template.yaml`, `SecurityHeadersPolicy`): only this site's own files may run; the browser may connect only to Cognito, API Gateway and the customer's bucket. No inline scripts or `style=""` attributes; set styles from JavaScript with `el.style.setProperty()`, which the policy allows. Anything from another host (fonts, maps, analytics) needs a policy change and a review.
 - **Uploading the site**: never `aws s3 sync --delete`. `catalogue.json` and `branding.json` sit next to the site files and are written by Lambdas.
-- **One stack per customer**: anything customer-specific goes in `branding.json` or `customers/<name>.json`, never in the shared site files.
+- **One stack per customer**: anything customer-specific goes in `branding.json` or `customers/<name>/settings.json`, never in the shared site files.

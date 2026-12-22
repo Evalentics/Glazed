@@ -17,8 +17,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 
-$settingsFile = Join-Path $repo "customers/$Customer.json"
-if (-not (Test-Path $settingsFile)) { throw "No settings file at customers/$Customer.json." }
+$settingsFile = Join-Path $repo "customers/$Customer/settings.json"
+# Older layout: one file per customer directly in customers/.
+if (-not (Test-Path $settingsFile)) { $settingsFile = Join-Path $repo "customers/$Customer.json" }
+if (-not (Test-Path $settingsFile)) { throw "No settings file at customers/$Customer/settings.json." }
 $s = Get-Content $settingsFile -Raw | ConvertFrom-Json
 $aws = @('--profile', $s.awsProfile, '--region', $s.region)
 
