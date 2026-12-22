@@ -196,7 +196,8 @@ Response `200`:
     "fonts": { "heading": "Georgia", "body": "System" },
     "hero": { "title": "", "image": "" },
     "contact": { "phone": "", "email": "", "whatsapp": "", "address": "" },
-    "footer": ""
+    "footer": "",
+    "seo": { "title": "", "description": "", "area": "", "googleProfile": "" }
   },
   "defaults": { "businessName": "Cake Shop", "...": "same shape" },
   "fonts": ["Georgia", "Palatino", "Garamond", "Didot", "System", "Helvetica", "Trebuchet", "Verdana"]
@@ -204,6 +205,8 @@ Response `200`:
 ```
 
 When nothing has been saved yet, `branding` is the defaults. The public site does not use this route; it reads `/branding.json` through CloudFront.
+
+`seo` holds the Search engines settings (FR-55): `title` up to 70 characters, `description` up to 160, `area` up to 60, and `googleProfile`, an `https://` link up to 300 characters. Files saved before 1.4.0 have no `seo`; it reads as empty.
 
 ## PUT /branding (super admin)
 

@@ -127,6 +127,11 @@ Initial users:
 - FR-53: Every card on the home page (parents and categories without a parent) has a priority from 1 to 5; 5 (normal) is the default. Cards with priority 1 to 4 are shown first, 1 at the top; the rest follow A to Z; equal priorities are sorted A to Z. A priority can apply only during a period: fixed dates (for example 15 Dec 2026 to 5 Jan 2027), or day and month that repeat every year (15 Dec to 5 Jan, which crosses New Year; 29 Feb counts as 28 Feb in other years). Outside its period a card counts as 5. Periods follow the shop's time zone (`timeZone` in the customer file, default Asia/Kolkata) and switch at its midnight without any server job, because the visitor's browser sorts the cards.
 - FR-54: Subcategories on a parent's page follow the same rule. Any admin can set, change or reset a priority in the Categories tab, which also shows the home page order as visitors see it today. A priority stays with its category through renames and moves; when two categories merge, the higher priority is kept; removing a parent removes its own priority, and its subcategories keep theirs.
 
+### 5.12 Search engines
+- FR-55: The home page HTML carries, without needing JavaScript, a title, a description, a canonical link, link-preview tags and schema.org `Bakery` data with the business name, address (with PIN code), phone (the Phone setting, or the WhatsApp number), email, logo, area served and Google Business Profile link. Title and description come from the Branding tab's Search engines section (up to 70 and 160 characters); when empty, from the business name, tagline and area. The catalogue builder writes them between `<!-- seo:start -->` and `<!-- seo:end -->` in `site/index.html` whenever branding changes, photos change, or after a deploy.
+- FR-56: `robots.txt` lets search engines crawl everything except `/admin/` and names the sitemap. `sitemap.xml` lists the home page and every cake page. Both are written by the catalogue builder only when their content changes.
+- FR-57: Every cake page with a price carries schema.org `Product` data: name, code, image, description, category, and an offer in INR that is in stock, or out of stock when the cake is sold out. Cakes without a price carry none, because search engines require a price for product results. Category pages (links with `#`) are not covered yet; see `docs/SEO-SETUP.md`.
+
 ## 6. Non-Functional Requirements
 
 - NFR-1 Performance: The home page loads in under 2 seconds on a 4G connection. Thumbnails are at most 60 KB each on average.
@@ -309,6 +314,7 @@ glazed/
 | M11 Parent categories and subcategories | `categories` Lambda, parents in `data/categories.json`, parent pages, Categories tab | FR-46 to FR-48 verified on the live stack |
 | M12 Photo shrinking and zip import | Shrinking in the browser, Import zip tab, CSV details, duplicate check, results file, sample zip | FR-49 to FR-52 verified on the live stack |
 | M13 Category priority | Priority 1 to 5 with fixed or yearly periods, Priority dialog, home page order list, public sorting | FR-53 and FR-54 verified on the live stack |
+| M14 Search engines (step 1) | Home page search tags from Branding, Bakery and Product data, robots.txt, sitemap.xml, setup guide | FR-55 to FR-57 verified on the live stack |
 
 ### Definition of done
 - All FRs in scope pass manual end-to-end checks on a deployed stack.

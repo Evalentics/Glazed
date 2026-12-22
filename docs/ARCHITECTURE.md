@@ -169,3 +169,13 @@ Admins give a category or parent a priority from 1 (first) to 5 (normal), option
 - **Published** by the catalogue builder on each category and parent in `catalogue.json`.
 - **Sorted in the browser** by `site/priority.js`, which both the public site and the admin console load. It works out today's date in the shop's time zone (`timeZone` in `config.js`, from the customer file, default Asia/Kolkata), checks each period, and sorts priority 1 to 4 first and the rest A to Z.
 - **Why in the browser:** a period must start at midnight. If the builder sorted the cards, it would need a scheduled job every night and a rebuild at each boundary. In the browser the order is always right for today, with no job and no cost. The catalogue does not change when a period starts or ends.
+
+## Search engines
+
+The public site is one page that draws its views with JavaScript, but search engines and link previews need real HTML (FR-55 to FR-57).
+
+- `src/shared/seo.js` makes the home page tags (title, description, canonical, link-preview tags and schema.org `Bakery` data), `robots.txt` and `sitemap.xml`. `src/shared/cakepage.js` adds schema.org `Product` data to cakes with a price. JSON-LD is a data block that browsers do not run, so the strict CSP still allows no inline code.
+- The catalogue builder writes all three files, only when their content changed, and clears them from the CloudFront cache. It fills the home page between the `<!-- seo:start -->` and `<!-- seo:end -->` markers of `site/index.html`, so it can run again on its own output.
+- It runs when photos change, when `site/branding.json` is saved (an S3 notification to the same queue), and after every deploy: the deploy uploads the repo's `index.html`, which has default tags, and `deploy.ps1` then sends a message to the queue so the builder writes them back within seconds.
+- `app.js` keeps the title written into the page for the home view, and takes the business name for WhatsApp messages from `og:site_name` until `branding.json` has loaded.
+- Category views use `#` links and are not separate pages for search engines. Static category pages are possible later in the same way as cake pages (see `docs/SEO-SETUP.md`).

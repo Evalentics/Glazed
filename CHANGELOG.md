@@ -2,6 +2,16 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Search engines (M14, FR-55 to FR-57): the home page has a real title, description, canonical link, link-preview tags and schema.org Bakery data (address, PIN code, phone, area, Google Business Profile) without needing JavaScript; cake pages with a price carry schema.org Product data with price in INR and stock; `robots.txt` and `sitemap.xml`.
+- Branding tab: **Search engines** section (title, description, area served, Google Business Profile link).
+- `docs/SEO-SETUP.md`: Google Search Console and Business Profile setup. Live check `tests/e2e/seo.js`.
+
+### Changed
+- The catalogue builder also runs when branding is saved and after each deploy, to keep the search tags current.
+
 ## [1.3.0] - 2026-12-22
 
 Category priority (M13). Verified on the Raasa Bake stack: unit tests 104/104, live test `category-priority.js` 23/23. Existing data needs no change.
