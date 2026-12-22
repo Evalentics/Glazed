@@ -44,7 +44,7 @@ Lambda dependencies (`sharp`, the S3 presigned-POST helper) live in `src/package
 
 ## Deploy
 
-Each customer has a settings file in `customers/`, for example `customers/raasa-bake.json`:
+Each customer has a folder in `customers/` with a settings file, for example `customers/raasa-bake/settings.json`. Files in its `site/` subfolder, such as a Google verification file, are uploaded to that customer's website only:
 
 | Field | Meaning |
 |---|---|
@@ -127,7 +127,7 @@ If the customer is leaving for good, empty and delete the bucket afterwards. Ver
 
 ```
 template.yaml           SAM template: bucket, CloudFront, Cognito, API, SQS, Lambdas
-customers/              one settings file per customer
+customers/              one folder per customer: settings.json, and site/ for files only its website gets
 src/functions/          one folder per Lambda (presign, photos, categories, build-catalogue, orders, branding, users)
 src/shared/             shared logic; config.js holds every limit and setting
 site/                   public site (index.html, app.js, styles.css); branding.js applies branding.json
@@ -147,4 +147,4 @@ Super admins see two more tabs in the admin console:
 
 Admins do not see these tabs, and the API refuses them with 403.
 
-The first `branding.json` of a customer comes from the product defaults plus the `branding` section of `customers/<name>.json`, written once by `deploy.ps1`. After that the editor is the only place to change it.
+The first `branding.json` of a customer comes from the product defaults plus the `branding` section of `customers/<name>/settings.json`, written once by `deploy.ps1`. After that the editor is the only place to change it.

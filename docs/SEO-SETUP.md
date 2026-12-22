@@ -13,6 +13,8 @@ Search Console tells Google about the site and shows which searches bring visito
 5. **Sitemaps**: enter `sitemap.xml` and press **Submit**. The status should become "Success". The catalogue builder keeps the file up to date; it never needs submitting again.
 6. **URL inspection**: paste `https://raasabake.com/` and press **Request indexing**. Do the same for two or three cake pages, for example `https://raasabake.com/cake/RB-0034/`.
 
+If you choose a **URL prefix** property (`https://raasabake.com/`) instead, Google can also verify with an HTML file: put it in `customers/raasa-bake/site/` and deploy, and it is served at `https://raasabake.com/<file name>`. Raasa Bake's file `googlef9a862e3a68e6841.html` is there. Keep the file; Google checks it again from time to time.
+
 A domain property covers `www.raasabake.com` and `raasabake.com` together. The admin console is excluded by `robots.txt` and marked `noindex`.
 
 ## 2. Google Business Profile (about 30 minutes)

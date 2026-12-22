@@ -11,6 +11,7 @@ All notable changes to Glazed. Versions follow [Semantic Versioning](https://sem
 
 ### Changed
 - The catalogue builder also runs when branding is saved and after each deploy, to keep the search tags current.
+- Customer settings moved to a folder per customer: `customers/<name>/settings.json`. Files in `customers/<name>/site/` (for example a Google verification file) are uploaded to that customer's site only. The scripts still read the old `customers/<name>.json`.
 
 ## [1.3.0] - 2026-12-22
 

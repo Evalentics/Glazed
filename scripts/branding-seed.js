@@ -1,7 +1,7 @@
 // Prints the first branding.json for a customer: the product defaults with the optional "branding"
-// section of customers/<name>.json on top. Used by deploy.ps1 only when the bucket has no
+// section of customers/<name>/settings.json on top. Used by deploy.ps1 only when the bucket has no
 // branding.json yet, so it never overwrites what a super admin saved (FR-33).
-// Usage: node scripts/branding-seed.js customers/raasa-bake.json <output file>
+// Usage: node scripts/branding-seed.js customers/raasa-bake/settings.json <output file>
 
 const fs = require('fs');
 const brand = require('../src/shared/branding');

@@ -115,7 +115,7 @@ Measured on the live stack: a photo appears in `catalogue.json` 23 to 25 seconds
 
 Each customer's look is one file, `site/branding.json`, served by CloudFront at `/branding.json`.
 
-1. On the first deploy, `scripts/deploy.ps1` writes it from the product defaults (`src/shared/branding.js`) plus the optional `branding` section of `customers/<name>.json`. It never overwrites an existing file.
+1. On the first deploy, `scripts/deploy.ps1` writes it from the product defaults (`src/shared/branding.js`) plus the optional `branding` section of `customers/<name>/settings.json`. It never overwrites an existing file.
 2. The super admin edits it in the admin console. The `branding` Lambda validates every value, writes the file and clears its CloudFront cache (FR-27, FR-28). Logos and images upload straight to `branding/` with a presigned POST, each under a new random name.
 3. `site/branding.js` loads the file on every page and applies it: colours and fonts as CSS variables, the logo or name, tagline, hero, contact details and footer (FR-26, FR-32). The admin header and the editor's live preview use the same code. The header and footer stay hidden until the file has loaded, so visitors never see the default look flash first. If the file cannot be loaded, the page shows the defaults from `styles.css`.
 

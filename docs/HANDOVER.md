@@ -13,7 +13,7 @@ Everything needed to pick the work up again. Updated for release 1.3.0 (2026-12-
 | Bucket | `glazed-raasa-bake-897768184156` |
 | User pool | `us-east-1_IyN4o5JaC`, client `4o5a8mlg7t7uonf6rpc7ujjhnp` |
 | Accounts | `admin@evalentics.com` (super admin), `sales@evalentics.com` (admin) |
-| Customer settings | `customers/raasa-bake.json` (code prefix `RB`; `timeZone` not set, so Asia/Kolkata) |
+| Customer settings | `customers/raasa-bake/settings.json` (code prefix `RB`; `timeZone` not set, so Asia/Kolkata) |
 | Certificate | ACM `ad43f1e8-fa85-43ad-a451-287e024e4fc4`, `raasabake.com` and `www`, DNS validated at the domain's provider |
 
 The Raasa Bake stack is also the development and test stack (decided before M10). There is no separate test stack.

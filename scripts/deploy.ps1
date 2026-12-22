@@ -5,7 +5,8 @@
 #   ./scripts/deploy.ps1 -Customer raasa-bake            # stack and site
 #   ./scripts/deploy.ps1 -Customer raasa-bake -SiteOnly  # site files only, no stack change
 #
-# Customer settings are read from customers/<Customer>.json.
+# Customer settings are read from customers/<Customer>/settings.json. Files in customers/<Customer>/site/
+# (for example a Google verification file) are uploaded to that customer's site only.
 
 param(
   [Parameter(Mandatory = $true)][string]$Customer,
@@ -21,8 +22,10 @@ function Assert-Ok([string]$What) {
   if ($LASTEXITCODE -ne 0) { throw "$What failed (exit code $LASTEXITCODE)." }
 }
 
-$settingsFile = Join-Path $repo "customers/$Customer.json"
-if (-not (Test-Path $settingsFile)) { throw "No settings file at customers/$Customer.json." }
+$settingsFile = Join-Path $repo "customers/$Customer/settings.json"
+# Older layout: one file per customer directly in customers/.
+if (-not (Test-Path $settingsFile)) { $settingsFile = Join-Path $repo "customers/$Customer.json" }
+if (-not (Test-Path $settingsFile)) { throw "No settings file at customers/$Customer/settings.json." }
 $s = Get-Content $settingsFile -Raw | ConvertFrom-Json
 $stack = "glazed-$($s.customerName)"
 $aws = @('--profile', $s.awsProfile, '--region', $s.region)
@@ -91,6 +94,15 @@ Assert-Ok 'Uploading site files'
 aws s3 cp site/config.js "s3://$($out.BucketName)/site/config.js" @aws `
   --content-type 'text/javascript; charset=utf-8' --cache-control 'no-cache' --only-show-errors
 Assert-Ok 'Uploading config.js'
+
+# Files for this customer only, such as a search engine verification file. They are uploaded after
+# the shared site, so a customer file with the same name wins. Do not put index.html, config.js,
+# branding.json, catalogue.json, robots.txt or sitemap.xml here; those are written by the product.
+$customerSite = Join-Path (Split-Path -Parent $settingsFile) 'site'
+if ((Split-Path -Leaf $settingsFile) -eq 'settings.json' -and (Test-Path $customerSite)) {
+  aws s3 sync $customerSite "s3://$($out.BucketName)/site/" @aws --cache-control 'public, max-age=300' --only-show-errors
+  Assert-Ok "Uploading customers/$Customer/site"
+}
 
 # First deploy only: write branding.json from the defaults and the customer file. After that the
 # super admin's saved branding is the source of truth and is never overwritten (FR-33).

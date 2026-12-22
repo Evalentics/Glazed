@@ -33,7 +33,7 @@ aws acm describe-certificate --certificate-arn <arn> --region us-east-1 --profil
 
 ## 3. Settings file
 
-Create `customers/sweet-crumbs.json`:
+Create the folder `customers/sweet-crumbs/` with `settings.json`:
 
 ```json
 {
@@ -53,6 +53,8 @@ Without a domain, set `domainName` and `certificateArn` to empty strings. The si
 `codePrefix` starts every cake code: `SC` gives `SC-0001`, `SC-0002` and so on. Use 1 to 5 capital letters, usually the shop's initials. Choose it before the first deploy: changing it later gives every cake a new code, and links already sent on WhatsApp stop working.
 
 `timeZone` (optional, default `Asia/Kolkata`) is the shop's time zone, for example `Asia/Dubai`. Category priority periods start and end at midnight in this zone (FR-53).
+
+Files that only this customer's website needs, such as a Google Search Console verification file (`google….html`), go in `customers/sweet-crumbs/site/`. `deploy.ps1` uploads them to the site's root on every deploy, so `customers/sweet-crumbs/site/google1234.html` is served at `https://<domain>/google1234.html`. Do not put `index.html`, `config.js`, `branding.json`, `catalogue.json`, `robots.txt` or `sitemap.xml` there; the product writes those.
 
 ## 4. Deploy
 
