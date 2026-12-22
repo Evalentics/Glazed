@@ -111,6 +111,11 @@ if ($found -ne 'site/branding.json') {
 }
 
 # One wildcard path counts as a single invalidation (the first 1,000 a month are free).
+# The upload replaced index.html with the repo's copy, which has no search tags yet. Ask the
+# catalogue builder to run, so it writes them back within seconds (FR-55).
+aws sqs send-message --queue-url $out.CatalogueQueueUrl --message-body '{"reason":"deploy"}' @aws --output text --query MessageId | Out-Null
+Assert-Ok 'Asking the catalogue builder to run'
+
 $inv = aws cloudfront create-invalidation --distribution-id $out.DistributionId --paths '/*' `
   --profile $s.awsProfile --query 'Invalidation.Id' --output text
 Assert-Ok 'Clearing the CloudFront cache'

@@ -396,6 +396,20 @@
             <label for="b-footer">Footer text</label>
             <textarea id="b-footer" rows="3" maxlength="300"></textarea>
 
+            <!-- How the shop appears in Google and other search engines (FR-55). -->
+            <h2>Search engines</h2>
+            <p class="hint">What Google shows for the home page. Leave the title and description empty to use the business name, tagline and area. The address, phone (or WhatsApp number) and email above are also given to search engines, so keep them the same as on your Google Business Profile.</p>
+            <label for="b-seoTitle">Search title</label>
+            <input id="b-seoTitle" type="text" maxlength="70" placeholder="for example Raasa Bake | Custom cakes and desserts in Pune">
+            <p class="hint">Up to 70 characters; Google shows about 60.</p>
+            <label for="b-seoDescription">Search description</label>
+            <textarea id="b-seoDescription" rows="2" maxlength="160" placeholder="One or two sentences about the shop"></textarea>
+            <p class="hint">Up to 160 characters, shown under the title in search results.</p>
+            <label for="b-seoArea">Area served</label>
+            <input id="b-seoArea" type="text" maxlength="60" placeholder="for example Pune">
+            <label for="b-seoGoogleProfile">Google Business Profile link</label>
+            <input id="b-seoGoogleProfile" type="url" maxlength="300" placeholder="https://…">
+
             <div class="form-actions">
               <button type="submit" class="button">Save</button>
               <button type="button" id="branding-undo" class="button secondary">Undo changes</button>

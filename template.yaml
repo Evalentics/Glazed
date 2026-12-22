@@ -124,6 +124,14 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
                 Rules:
                   - Name: prefix
                     Value: meta/
+          # Branding saved: the home page's search tags and the cake pages use it (FR-55).
+          - Event: 's3:ObjectCreated:*'
+            Queue: !GetAtt CatalogueQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: site/branding.json
       # The browser uploads straight to S3 with a presigned POST, so S3 must accept POST from the
       # site's own addresses only (NFR-3). The signed policy still decides what may be uploaded.
       CorsConfiguration:
@@ -670,6 +678,14 @@ Resources:  # Private bucket for site files, originals, thumbnails and branding.
             - Effect: Allow
               Action: cloudfront:CreateInvalidation
               Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+            # Search tags in the home page, robots.txt and sitemap.xml (FR-55, FR-56). Read first, so
+            # unchanged files are not rewritten.
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource:
+                - !Sub '${SiteBucket.Arn}/site/index.html'
+                - !Sub '${SiteBucket.Arn}/site/robots.txt'
+                - !Sub '${SiteBucket.Arn}/site/sitemap.xml'
             # Reads the existing catalogue to skip a rewrite when nothing changed.
             - Effect: Allow
               Action: s3:GetObject

@@ -3,7 +3,10 @@
 'use strict';
 
 (function () {
-  const state = { categories: [], parents: [], redirects: {}, current: null, index: 0, opener: null, siteName: document.title };
+  // siteName: the business name (replaced from branding.json); homeTitle: the home page's search title
+  // written into the page by the catalogue builder (FR-55), kept when visitors come back to the home view.
+  const ogName = document.querySelector('meta[property="og:site_name"]');
+  const state = { categories: [], parents: [], redirects: {}, current: null, index: 0, opener: null, siteName: (ogName && ogName.content) || document.title, homeTitle: document.title };
   const $ = (id) => document.getElementById(id);
 
   // Turns a category name like "wedding-cakes" into "Wedding cakes" for display.
@@ -103,7 +106,7 @@
       ...state.categories.filter((c) => !parentOf(c)).map((c) => ({ link: c.name, title: titleOf(c), thumb: c.photos[0].thumb, count: c.count, priority: c.priority })),
     ];
     for (const c of sortCards(cards)) addCard(list, c.link, c.title, c.thumb, c.count);
-    document.title = state.siteName;
+    document.title = state.homeTitle;
     setStatus(cards.length === 0 ? 'Photos are coming soon.' : '');
   }
 

@@ -16,6 +16,8 @@ const DEFAULTS = Object.freeze({
   hero: { title: '', image: '' },
   contact: { phone: '', email: '', whatsapp: '', address: '' },
   footer: '',
+  // Search engines (FR-55). Empty title and description fall back to the business name and tagline.
+  seo: { title: '', description: '', area: '', googleProfile: '' },
 });
 
 // Returns a fresh copy of the defaults that callers may change.
@@ -28,6 +30,7 @@ const ASSET_KEY = /^branding\/[a-z0-9][a-z0-9-]{0,59}\.(png|jpg|jpeg|webp|svg)$/
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE = /^[0-9+()\-.\s]*$/;
 const WHATSAPP = /^\+?[0-9]{6,15}$/;
+const HTTPS_URL = /^https:\/\/[^\s<>"]+$/;
 
 // Cleans one text value: must be a string, trimmed, without control characters except line breaks.
 // Inputs: value, field label, maximum length, whether line breaks are kept, and the error list.
@@ -83,6 +86,7 @@ function normalize(input) {
   const fonts = section('fonts');
   const hero = section('hero');
   const contact = section('contact');
+  const seo = section('seo');
 
   const branding = {
     businessName: text(src.businessName ?? d.businessName, 'Business name', len.businessName, false, errors),
@@ -110,11 +114,18 @@ function normalize(input) {
       address: text(contact.address, 'Address', len.address, true, errors),
     },
     footer: text(src.footer, 'Footer text', len.footer, true, errors),
+    seo: {
+      title: text(seo.title, 'Search title', len.seoTitle, false, errors),
+      description: text(seo.description, 'Search description', len.seoDescription, false, errors),
+      area: text(seo.area, 'Area served', len.seoArea, false, errors),
+      googleProfile: text(seo.googleProfile, 'Google Business Profile link', len.seoGoogleProfile, false, errors),
+    },
   };
 
   if (!branding.businessName) errors.push('Business name is required');
   if (branding.contact.phone && !PHONE.test(branding.contact.phone)) errors.push('Phone may only contain digits, spaces and + ( ) - .');
   if (branding.contact.email && !EMAIL.test(branding.contact.email)) errors.push('Email is not a valid address');
+  if (branding.seo.googleProfile && !HTTPS_URL.test(branding.seo.googleProfile)) errors.push('Google Business Profile link must start with https://');
   if (branding.contact.whatsapp && !WHATSAPP.test(branding.contact.whatsapp)) {
     errors.push('WhatsApp number must be 6 to 15 digits, with the country code, for example +919876543210');
   }

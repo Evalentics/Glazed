@@ -1,9 +1,11 @@
 // Builds the static page of one cake, served at /cake/<code>/ (FR-38). The page carries Open Graph
 // tags, so WhatsApp and other apps show the cake's photo and name when the link is shared.
 // Colours, logo and the WhatsApp button are added in the browser from branding.json, so a branding
-// change shows without rebuilding the pages. Pure logic, so it can be unit tested.
+// change shows without rebuilding the pages. Cakes with a price also carry schema.org Product data
+// for search results (FR-57). Pure logic, so it can be unit tested.
 
 const keys = require('./keys');
+const seo = require('./seo');
 
 // Escapes text for use in HTML content and attribute values.
 function esc(value) {
@@ -39,6 +41,7 @@ function render(photo, siteUrl, businessName, categoryTitle) {
   const short = photo.description && photo.description.length > 200
     ? `${photo.description.slice(0, 200).replace(/\s+\S*$/, '')}…`
     : photo.description;
+  const ld = seo.product(photo, url, `${siteUrl}/${keys.displayKey(photo.category, photo.id)}`, businessName, category);
   const summary = [price, short].filter(Boolean).join(' · ').replace(/\s*\n\s*/g, ' ') || `${category} by ${businessName}`;
 
   return `<!DOCTYPE html>
@@ -58,7 +61,7 @@ function render(photo, siteUrl, businessName, categoryTitle) {
   <meta property="og:image" content="${esc(image)}">
   <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/styles.css">
+${ld ? `  ${seo.ldScript(ld)}\n` : ''}  <link rel="stylesheet" href="/styles.css">
   <script src="/config.js" defer></script>
   <script src="/branding.js" defer></script>
   <script src="/order.js" defer></script>
