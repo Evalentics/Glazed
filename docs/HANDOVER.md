@@ -1,19 +1,19 @@
-# Handover: state at 1.3.0 and how to continue
+# Handover: state at 1.4.0 and how to continue
 
-Everything needed to pick the work up again. Updated for release 1.3.0 (2026-12-22).
+Everything needed to pick the work up again. Updated for release 1.4.0 (2026-12-22).
 
 ## Where things are
 
 | Item | Value |
 |---|---|
-| Code | https://github.com/Evalentics/Glazed, branch `main`, tags `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0` |
+| Code | https://github.com/Evalentics/Glazed, branch `main`, tags `v1.0.0` to `v1.4.0` |
 | Stack | `glazed-raasa-bake`, AWS account `897768184156`, `us-east-1`, profile `AdministratorAccess-897768184156` |
 | Site | https://raasabake.com and https://www.raasabake.com (CloudFront `EK3QNWZ2CEYQA`) |
 | Admin API | https://majgfbwe4l.execute-api.us-east-1.amazonaws.com |
 | Bucket | `glazed-raasa-bake-897768184156` |
 | User pool | `us-east-1_IyN4o5JaC`, client `4o5a8mlg7t7uonf6rpc7ujjhnp` |
 | Accounts | `admin@evalentics.com` (super admin), `sales@evalentics.com` (admin) |
-| Customer settings | `customers/raasa-bake/settings.json` (code prefix `RB`; `timeZone` not set, so Asia/Kolkata) |
+| Customer settings | `customers/raasa-bake/settings.json` (code prefix `RB`; `timeZone` not set, so Asia/Kolkata); `customers/raasa-bake/site/` holds the Google verification file |
 | Certificate | ACM `ad43f1e8-fa85-43ad-a451-287e024e4fc4`, `raasabake.com` and `www`, DNS validated at the domain's provider |
 
 The Raasa Bake stack is also the development and test stack (decided before M10). There is no separate test stack.
@@ -22,7 +22,7 @@ The deployed version is shown at the bottom of every admin page; the "i" next to
 
 ## Status
 
-All milestones M0 to M13 are done; see `TASKS.md`. Requirements FR-1 to FR-54 and NFR-1 to NFR-15 are in `REQUIREMENTS.md`.
+All milestones M0 to M14 (step 1) are done; see `TASKS.md`. Requirements FR-1 to FR-57 and NFR-1 to NFR-15 are in `REQUIREMENTS.md`.
 
 | Release | Contents |
 |---|---|
@@ -30,8 +30,9 @@ All milestones M0 to M13 are done; see `TASKS.md`. Requirements FR-1 to FR-54 an
 | 1.1.0 | M11 parent categories and subcategories (2 levels); M12 photo shrinking to 2,500 px and the Import zip tab with CSV details |
 | 1.2.0 | Version line in the admin console ("Developed by Evalentics Pvt. Ltd", build details on hover) |
 | 1.3.0 | M13 category priority 1 to 5 with fixed or yearly periods |
+| 1.4.0 | M14 search engines: home page search tags from Branding, Bakery and Product data, robots.txt, sitemap.xml; customer folders |
 
-Checks at 1.3.0: unit tests 104/104; live tests `subcategories.js` 34/34, `bulk-import.js` 29/29, `category-priority.js` 23/23; `check-stack.ps1` all passed.
+Checks at 1.4.0: unit tests 112/112; `seo.js` 6/6; earlier: live tests `subcategories.js` 34/34, `bulk-import.js` 29/29, `category-priority.js` 23/23; `check-stack.ps1` all passed.
 
 Live data at handover: parent "Kids Birthday" with "Six Month Birthday" (15 cakes, `RB-0034` to `RB-0048`). The next new cake gets `RB-0059`; the numbers in between were used by deleted or test photos. `data/categories.json` still holds the names of the shop's own deleted "Test …" categories; they show nowhere and are harmless.
 
@@ -60,6 +61,8 @@ Run the builder by hand: `aws lambda invoke --function-name glazed-raasa-bake-bu
 Scripts in `tests/e2e/` (see its README). Dependencies are installed in `%TEMP%\glazed-m4-test` (puppeteer-core 23, amazon-cognito-identity-js 6). Each run creates the temporary admin `glazed-e2e-admin@example.com` with a random password and deletes it afterwards; run the script from a `.ps1` file, because long multi-line PowerShell commands and `Start-Process -Wait` proved unreliable. `bulk-import.js` needs `GLAZED_ZIPWRITER`, `category-priority.js` needs `GLAZED_REPO` when copied out of the repo. Every run uses cake codes.
 
 ## Open items for the shop
+
+- Search engines: Search Console is verified and `sitemap.xml` submitted. Still to do, see `docs/SEO-SETUP.md`: Business Profile checklist (website link, exact name, address and phone as in Branding; tidy "Shop number 2 &3"), reviews, Rich Results Test. In 4 to 8 weeks, look at Search Console Performance and decide on Step 2, static category pages.
 
 - Give the New Year category priority 1, every year 15 Dec to 5 Jan, so it comes first each December.
 - Send yourself a cake link on WhatsApp and confirm the preview shows the photo and name (not yet confirmed).

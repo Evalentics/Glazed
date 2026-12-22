@@ -1,8 +1,8 @@
 # Glazed project context
 
-Glazed is a white-label cake catalogue portal. Each customer gets its own AWS stack. Version 1.3.0 is released (tags `v1.0.0` to `v1.3.0`).
+Glazed is a white-label cake catalogue portal. Each customer gets its own AWS stack. Version 1.4.0 is released (tags `v1.0.0` to `v1.4.0`).
 
-- Requirements: `REQUIREMENTS.md` (source of truth, FR-1 to FR-54). Task status: `TASKS.md` (M0 to M13 done).
+- Requirements: `REQUIREMENTS.md` (source of truth, FR-1 to FR-57). Task status: `TASKS.md` (M0 to M14 step 1 done).
 - Current state, private data files, live tests, open items and lessons learned: `docs/HANDOVER.md`. Read it before starting.
 - Before starting work, read `REQUIREMENTS.md`, `TASKS.md` and `docs/HANDOVER.md`. For new work, agree the changes with the user first (offer options with trade-offs), then add a milestone to `TASKS.md`. The user likes ongoing suggestions.
 - Work on a feature branch; merge to `main`, tag and create a GitHub release only when the user asks.

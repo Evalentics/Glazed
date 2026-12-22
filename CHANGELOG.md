@@ -2,7 +2,9 @@
 
 All notable changes to Glazed. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-22
+
+Search engines (M14, step 1). Verified on the Raasa Bake stack: unit tests 112/112, live check `seo.js` 6/6, stack checks passed. Google Search Console is verified and the sitemap submitted.
 
 ### Added
 - Search engines (M14, FR-55 to FR-57): the home page has a real title, description, canonical link, link-preview tags and schema.org Bakery data (address, PIN code, phone, area, Google Business Profile) without needing JavaScript; cake pages with a price carry schema.org Product data with price in INR and stock; `robots.txt` and `sitemap.xml`.

@@ -124,5 +124,6 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done. Update this file in the same
 - [x] Catalogue builder writes the home page tags, robots.txt and sitemap.xml when they change; runs after branding saves (S3 notification) and after each deploy (queue message from `deploy.ps1`)
 - [x] Public site keeps the search title on the home view
 - [x] Unit tests (112 in total), live check `tests/e2e/seo.js` (6/6), `docs/SEO-SETUP.md` for Search Console and the Business Profile
-- [ ] Step 3 by the shop: Search Console verification and sitemap, Business Profile checklist (`docs/SEO-SETUP.md`)
+- [x] Step 3: Search Console verified (HTML file in `customers/raasa-bake/site/`) and sitemap submitted
+- [ ] Step 3 by the shop: Business Profile checklist, reviews, Rich Results Test (`docs/SEO-SETUP.md`)
 - [ ] Step 2 (category pages), to be decided after 4 to 8 weeks of Search Console data
